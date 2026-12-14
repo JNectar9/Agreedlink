@@ -11,11 +11,11 @@ export const PLAN_ORDER: PlanId[] = ['free', 'pro', 'premium'];
 export const PLAN_CONFIG: Record<PlanId, PlanConfig> = {
   free: {
     id: 'free',
-    name: 'Free',
+    name: 'Trial',
     usdPerMonth: 0,
     activeAgreements: 3,
     features: [
-      { text: 'Up to 3 active agreements at one time', live: true },
+      { text: '3 trial agreements in total, ever', live: true },
       { text: 'Basic agreement tracking', live: true },
       { text: 'Standard support', live: true },
       { text: '1 saved template', live: true }
@@ -27,7 +27,7 @@ export const PLAN_CONFIG: Record<PlanId, PlanConfig> = {
     usdPerMonth: 9,
     activeAgreements: 50,
     features: [
-      { text: 'Everything in Free', live: true },
+      { text: 'Everything in Trial', live: true },
       { text: 'Up to 50 active agreements at one time', live: true },
       { text: 'Customer approval links and approval workflow', live: true },
       { text: 'Agreement history and tracking', live: true },
@@ -96,7 +96,7 @@ function formatWhole(minor: number, currency: string): string {
 /** What to show for a plan in the chosen currency, without inventing any exchange rate. */
 export function priceFor(id: PlanId, currency: string, rates = rateRange()): { headline: string; note: string } {
   const cur = currency.toUpperCase();
-  if (id === 'free') return { headline: `${formatWhole(0, cur)}/month`, note: 'Free to start, no card needed.' };
+  if (id === 'free') return { headline: '$0', note: 'Try 3 agreements free. No card required. After your 3rd agreement, choose Pro, Premium, or $1.50 per agreement.' };
   const confirmed = CONFIRMED_PRICES[id][cur];
   if (confirmed !== undefined) return { headline: `${formatWhole(confirmed, cur)}/month`, note: `Confirmed price in ${cur}.` };
   const usd = CONFIRMED_PRICES[id].USD;
