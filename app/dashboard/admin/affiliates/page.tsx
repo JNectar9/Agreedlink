@@ -148,3 +148,83 @@ export default async function AdminAffiliatesPage({ searchParams }: { searchPara
                 </dl>
                 <p className="text-xs text-muted">Pending {moneyText(totals, (t) => t.pendingMinor, cur)} | Approved {moneyText(totals, (t) => t.approvedMinor, cur)} | Paid {moneyText(totals, (t) => t.paidMinor, cur)}</p>
                 <div className="flex flex-wrap gap-2">
+                  <Link href={`${BASE}?tab=affiliates&affiliate=${str(a.id)}#detail`} className="btn-secondary">View commissions</Link>
+</div>
+{a.status === 'approved' || a.status === 'suspended' ? (
+<form action={decideAction} className="space-y-2 border-t border-line pt-3">
+  <input type="hidden" name="back" value={here} />
+  <input type="hidden" name="affiliate_id" value={str(a.id)} />
+  <input type="hidden" name="decision" value={a.status === 'approved' ? 'suspend' : 'reactivate'} />
+  <label htmlFor={`sn-${str(a.id)}`} className="label">{a.status === 'approved' ? 'Reason to suspend' : 'Note (optional)'}</label>
+  <input id={`sn-${str(a.id)}`} name="note" maxLength={500} required={a.status === 'approved'} className="input" />
+  <SubmitButton variant={a.status === 'approved' ? 'danger' : 'primary'} pendingText="Saving..." className="w-full">{a.status === 'approved' ? 'Suspend affiliate' : 'Reactivate affiliate'}</SubmitButton>
+</form>
+) : null}
+</article>
+);
+})}
+
+{selected ? (
+<section id="detail" className="card space-y-4" aria-label="Commission details">
+<h2 className="text-lg">Commissions: {str(selected.name)}</h2>
+<p className="text-xs text-muted">Commission = rate % of net. Net = amount paid minus the Paystack fee and the VAT on that fee. Amounts are shown in the currency each payment was made in.</p>
+{rows(commissionsRes.data).length === 0 ? <p className="text-sm text-muted">No commissions yet.</p> : (
+<ul className="divide-y divide-line">
+{rows(commissionsRes.data).map((c) => {
+  const cc = str(c.currency);
+  const sale = c.kind === 'sale';
+  return (
+    <li key={str(c.id)} className="space-y-1 py-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-semibold text-navy">{sale ? `${str(c.plan) === 'premium' ? 'Premium' : 'Pro'}, month ${num(c.month_no)} at ${num(c.rate_percent)}%` : 'Adjustment'}</p>
+        <Badge s={str(c.status)} />
+      </div>
+      {sale ? (
+        <p className="text-xs text-muted">
+          Paid {formatMinorSafe(num(c.gross_minor), cc)} - fee {formatMinorSafe(num(c.fee_minor), cc)} - VAT {formatMinorSafe(num(c.vat_minor), cc)} = net {formatMinorSafe(num(c.net_minor), cc)}.{' '}
+          Commission <strong className="text-navy">{formatMinorSafe(num(c.commission_minor), cc)}</strong>.
+        </p>
+      )
+        : <p className="text-xs text-muted">Amount <strong className="text-navy">{formatMinorSafe(num(c.commission_minor), cc)}</strong>. {str(c.reason)}</p>}
+      <p className="break-all text-xs text-muted">Ref {str(c.payment_ref)} | Paid on {day(c.payment_date)} | Eligible after {day(c.eligible_after)}</p>
+      {sale && c.status !== 'reversed' ? (
+        <details className="rounded-lg border border-line p-2">
+          <summary className="cursor-pointer text-xs font-semibold text-bad">Reverse (refund)</summary>
+          <form action={reverseAction} className="mt-2 space-y-2">
+            <input type="hidden" name="back" value={here} /><input type="hidden" name="commission_id" value={str(c.id)} />
+            <label htmlFor={`rv-${str(c.id)}`} className="label">Reason</label>
+            <input id={`rv-${str(c.id)}`} name="reason" required minLength={5} maxLength={500} className="input" />
+            <SubmitButton variant="danger" pendingText="Reversing..." className="w-full">Reverse commission</SubmitButton>
+          </form>
+        </details>
+      ) : null}
+    </li>
+  );
+})}
+</ul>
+)}
+<form action={adjustAction} className="space-y-3 rounded-xl border border-line p-3">
+<h3 className="text-base">Manual adjustment</h3>
+<input type="hidden" name="back" value={here} /><input type="hidden" name="affiliate_id" value={str(selected.id)} />
+<div className="grid grid-cols-2 gap-3">
+<div><label htmlFor="direction" className="label">Type</label><select id="direction" name="direction" className="input"><option value="add">Add</option><option value="subtract">Subtract</option></select></div>
+<div><label htmlFor="currency" className="label">Currency</label><input id="currency" name="currency" defaultValue={cur} maxLength={3} required className="input uppercase" /></div>
+</div>
+<div><label htmlFor="amount" className="label">Amount</label><input id="amount" name="amount" inputMode="decimal" required className="input" /></div>
+<div><label htmlFor="areason" className="label">Reason (kept in the audit log)</label><input id="areason" name="reason" required minLength={5} maxLength={500} className="input" /></div>
+<SubmitButton pendingText="Saving..." className="w-full">Save adjustment</SubmitButton>
+</form>
+<div>
+<h3 className="text-base">Audit log</h3>
+{audit.length === 0 ? <p className="text-sm text-muted">Nothing yet.</p> : (
+<ul className="mt-1 divide-y divide-line text-xs">{audit.slice(0, 20).map((l) => <li key={num(l.id)} className="py-2">
+  <strong className="text-navy">{str(l.action).replace(/_/g, ' ')}</strong> {str(l.reason) ? `- ${str(l.reason)}` : ''} <span className="text-muted">{day(l.created_at)}</span>
+  </li>)}</ul>
+)}
+</div>
+</section>
+) : null}
+</section>
+) : null}
+
+{tab === 'payouts' ? (
