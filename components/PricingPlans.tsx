@@ -1,32 +1,29 @@
 import Link from 'next/link';
-import { CheckCircle2, Clock } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { PLAN_CONFIG } from '@/lib/plans';
-import { PLAN_ORDER, PLAN_TAGLINE, availableFeatures, comingSoonFeatures, type PlanId } from '@/lib/pricing-display';
+import { PLAN_ORDER, PLAN_TAGLINE, availableFeatures, includedFeatures, type PlanId } from '@/lib/pricing-display';
 import { usdShort } from '@/lib/subscriptions';
-import { nairaShort } from '@/lib/pricing-format';
 
 type Props = {
-  /** 'public' is the marketing page. 'billing' is the signed-in page, where buttons start a payment request. */
+  /** 'public' is the marketing page. 'billing' is the signed-in page, where buttons start a card payment. */
   mode: 'public' | 'billing';
   /** Monthly prices in US cents. Falls back to the official $0 / $9 / $24. */
   prices?: Partial<Record<PlanId, number>>;
-  /** Real naira prices in kobo. When given, naira is the headline price and the dollar price becomes a small note. */
-  ngnPrices?: { pro: number; premium: number };
   /** Active-agreement limits from the database, when known. */
   limits?: Partial<Record<PlanId, number>>;
   currentPlan?: PlanId;
 };
 
-/** The three plans. Available features and coming-soon features are shown in two clearly separate groups. */
-export function PricingPlans({ mode, prices, ngnPrices, limits, currentPlan }: Props) {
+/** The three plans, in US dollars, Paystack card payment only. */
+export function PricingPlans({ mode, prices, limits, currentPlan }: Props) {
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       {PLAN_ORDER.map((id) => {
         const plan = PLAN_CONFIG[id];
         const cents = prices?.[id] ?? plan.usdPerMonth * 100;
-        const headline = ngnPrices ? (id === 'free' ? '₦0' : nairaShort(ngnPrices[id])) : usdShort(cents);
+        const headline = usdShort(cents);
         const available = availableFeatures(id, limits?.[id]);
-        const soon = comingSoonFeatures(id);
+        const soon = includedFeatures(id);
         const featured = id === 'pro';
         const isCurrent = currentPlan === id;
         return (
@@ -40,7 +37,7 @@ export function PricingPlans({ mode, prices, ngnPrices, limits, currentPlan }: P
               {headline}
               <span className="text-base font-medium text-muted">{id === 'free' ? ' forever' : '/month'}</span>
             </p>
-            <p className="mt-1 text-xs text-muted">{id === 'free' ? 'No payment needed.' : ngnPrices ? `About ${usdShort(cents)} per month. Charged in naira.` : 'US dollar reference price.'}</p>
+            <p className="mt-1 text-xs text-muted">{id === 'free' ? 'No payment needed.' : 'Billed in US dollars.'}</p>
 
             <div className="mt-5">
               <p className="text-xs font-semibold uppercase tracking-wide text-ok">Available now</p>
@@ -56,11 +53,11 @@ export function PricingPlans({ mode, prices, ngnPrices, limits, currentPlan }: P
 
             {soon.length > 0 ? (
               <div className="mt-5 flex-1 rounded-xl bg-page p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted">Coming soon</p>
-                <ul className="mt-2 space-y-2 text-sm text-muted">
+                <p className="text-xs font-semibold uppercase tracking-wide text-ok">Also included</p>
+                <ul className="mt-2 space-y-2 text-sm text-ink">
                   {soon.map((text) => (
                     <li key={text} className="flex items-start gap-2">
-                      <Clock size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                      <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-ok" aria-hidden="true" />
                       <span>{text}</span>
                     </li>
                   ))}
@@ -74,8 +71,8 @@ export function PricingPlans({ mode, prices, ngnPrices, limits, currentPlan }: P
                   ? <Link href="/signup" className="btn-secondary w-full">Get started free</Link>
                   : (isCurrent ? <p className="text-center text-xs text-muted">Your current plan.</p> : null)
               ) : (
-                <Link href={`/dashboard/billing?plan=${id}#request`} className={`${featured ? 'btn-primary' : 'btn-secondary'} w-full`}>
-                  {mode === 'public' ? `Choose ${plan.name}` : isCurrent ? `Renew ${plan.name}` : `Request ${plan.name}`}
+                <Link href={`/dashboard/billing?plan=${id}#card`} className={`${featured ? 'btn-primary' : 'btn-secondary'} w-full`}>
+                  {mode === 'public' ? `Choose ${plan.name}` : isCurrent ? `Renew ${plan.name}` : `Choose ${plan.name}`}
                 </Link>
               )}
             </div>
