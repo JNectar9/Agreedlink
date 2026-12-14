@@ -75,7 +75,7 @@ export default async function HomePage() {
                 Send one link. Get client approval in writing — with a name and timestamp. Keep a clear, locked history of what was agreed and what changed.
               </p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-                <Link href="/signup" className="btn-primary px-6">Get Started Free <ArrowRight size={16} aria-hidden="true" /></Link>
+                <Link href="/signup" className="btn-primary px-6">Start Free Trial <ArrowRight size={16} aria-hidden="true" /></Link>
                 <Link href="#how-it-works" className="btn-secondary px-6"><Play size={14} className="text-brand" aria-hidden="true" /> See How It Works</Link>
               </div>
               <ul className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-muted">
@@ -109,7 +109,7 @@ export default async function HomePage() {
               <p className="mt-3 text-sm font-semibold text-navy">How AgreedLink Works</p>
               <h2 className="mt-1 text-3xl font-extrabold text-navy sm:text-4xl">Get started in 3 simple steps</h2>
               <p className="mt-3 text-muted">Create an agreement, share it with your client, and get approval in writing. It&apos;s that easy.</p>
-              <Link href="/signup" className="btn-primary mt-6 px-6">Start Free Now <ArrowRight size={16} aria-hidden="true" /></Link>
+              <Link href="/signup" className="btn-primary mt-6 px-6">Start Free Trial <ArrowRight size={16} aria-hidden="true" /></Link>
             </div>
             <ol className="grid items-stretch gap-6 md:grid-cols-[1fr_auto_1fr_auto_1fr]">
               {steps.map(({ title, body, Icon, tone }, i) => (
@@ -165,7 +165,7 @@ export default async function HomePage() {
             <div className="text-center">
               <span aria-hidden="true" className="mx-auto block h-0.5 w-12 bg-brand" />
               <h2 className="mt-3 text-3xl font-extrabold text-navy sm:text-4xl">Simple, Transparent Pricing</h2>
-              <p className="mx-auto mt-2 max-w-xl text-muted">Prices in US dollars. Upgrade anytime. No automatic renewal.</p>
+              <p className="mx-auto mt-2 max-w-xl text-muted">Try 3 agreements free. No card required. Prices in US dollars. Upgrade anytime. No automatic renewal.</p>
             </div>
             <div className="mt-10"><HomePricing pricing={pricing} /></div>
           </div>
@@ -176,7 +176,7 @@ export default async function HomePage() {
           <span aria-hidden="true" className="block h-0.5 w-12 bg-brand" />
           <p className="mt-3 text-sm font-semibold text-navy">Features</p>
           <h2 className="mt-1 text-2xl sm:text-3xl">Everything you need to prove what was agreed</h2>
-          <p className="mt-3 max-w-2xl text-muted">Only features that work today are listed here. Planned features are labelled as coming soon on the pricing page.</p>
+          <p className="mt-3 max-w-2xl text-muted">Everything you need to agree the work, track changes, and keep a clear record of what was approved.</p>
           <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {features.map(({ title, body, Icon }) => (
               <li key={title} className="card !p-5 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg">
@@ -186,7 +186,7 @@ export default async function HomePage() {
               </li>
             ))}
           </ul>
-          <p className="mt-4 text-sm text-muted">Coming soon: customer invitations by email, advanced templates and team workspaces.</p>
+          <p className="mt-4 text-sm text-muted">Also included: customer invitations by email, advanced templates and team workspaces.</p>
         </section>
 
         {/* Why */}
@@ -214,9 +214,9 @@ export default async function HomePage() {
             <div className="relative flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
               <div className="max-w-2xl">
                 <h2 className="text-2xl !text-white sm:text-3xl">Start every project with clarity and confidence.</h2>
-                <p className="mt-2 text-blue-100">Create your first agreement free — no card required. Your client needs no account to approve it.</p>
+                <p className="mt-2 text-blue-100">Try 3 agreements free. No card required. After your 3rd agreement, choose Pro, Premium, or $1.50 per agreement. Your client needs no account to approve it.</p>
               </div>
-              <Link href="/signup" className="btn-primary shrink-0 px-6">Get Started Free <ArrowRight size={16} aria-hidden="true" /></Link>
+              <Link href="/signup" className="btn-primary shrink-0 px-6">Start Free Trial <ArrowRight size={16} aria-hidden="true" /></Link>
             </div>
           </div>
         </section>
