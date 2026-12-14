@@ -5,12 +5,11 @@ import { SiteFooter } from '@/components/SiteFooter';
 import { PricingPlans } from '@/components/PricingPlans';
 import { isSupabaseConfigured } from '@/lib/env';
 import { createClient } from '@/lib/supabase/server';
-import { ACTIVATION_NOTE, ACTIVATION_STEPS } from '@/lib/pricing-display';
 import { SITE } from '@/lib/site';
 
 export const metadata = {
   title: 'Pricing',
-  description: 'Free to start. Pro $9 per month, Premium $24 per month. Pay by card or bank transfer.'
+  description: 'Free to start. Pro $9 per month, Premium $24 per month, in US dollars. Pay by card through Paystack.'
 };
 
 /** Signed-in visitors see the payment instructions; administrators also see the price control. Everyone else sees neither. */
@@ -37,8 +36,8 @@ async function viewer(): Promise<{ signedIn: boolean; isAdmin: boolean; instruct
 }
 
 const QUESTIONS = [
-  { q: 'How do I upgrade?', a: 'Open Billing and pay by card or bank transfer.' },
-  { q: 'When does my plan start?', a: 'Card: once Paystack confirms the payment. Bank transfer: once an administrator verifies it.' },
+  { q: 'How do I upgrade?', a: 'Open Billing and pay by card through Paystack.' },
+  { q: 'When does my plan start?', a: 'Once Paystack confirms the payment.' },
   { q: 'Does it renew automatically?', a: 'No. One card payment adds one month. Pay again before it ends.' },
   { q: 'What happens when my plan ends?', a: 'You return to Free. Nothing is deleted, but above the Free limit you cannot create new agreements.' }
 ];
@@ -51,7 +50,7 @@ export default async function PricingPage() {
       <main className="mx-auto max-w-6xl px-4 py-10 sm:py-14">
         <header className="max-w-2xl">
           <h1 className="text-3xl sm:text-4xl">Simple pricing</h1>
-          <p className="mt-3 text-muted">Start free. Upgrade when you need more active agreements. Dollar prices are references. Card checkout is charged in naira.</p>
+          <p className="mt-3 text-muted">Start free. Upgrade when you need more active agreements. Prices are in US dollars — Pro is $9 and Premium is $24 per month.</p>
           {v.isAdmin ? (
             <Link href="/dashboard/admin/subscriptions#settings" className="btn-secondary mt-4"><ShieldCheck size={16} aria-hidden="true" /> Update prices (admin)</Link>
           ) : null}
@@ -61,24 +60,9 @@ export default async function PricingPage() {
 
         <section aria-labelledby="how-paid-plans-work" className="mt-12 grid gap-4 lg:grid-cols-2">
           <div className="card">
-            <h2 id="how-paid-plans-work" className="text-xl">Paying by bank transfer</h2>
-            <p className="mt-2 text-sm text-ink">{ACTIVATION_NOTE}</p>
-            <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm text-ink">
-              {ACTIVATION_STEPS.map((s) => <li key={s}>{s}</li>)}
-            </ol>
-            <Link href="/dashboard/billing#request" className="btn-primary mt-5 w-full sm:w-auto">Go to Billing</Link>
-          </div>
-          <div className="card">
-            <h2 className="text-xl">Bank transfer details</h2>
-            {v.signedIn ? (
-              v.instructions ? (
-                <p className="mt-3 whitespace-pre-wrap break-words rounded-xl bg-page p-4 text-sm text-ink">{v.instructions}</p>
-              ) : (
-                <p className="mt-3 rounded-xl bg-page p-4 text-sm text-muted">Details are not added yet. Contact <a href={`mailto:${v.supportEmail}`} className="font-semibold text-brand">{v.supportEmail}</a>.</p>
-              )
-            ) : (
-              <p className="mt-3 text-sm text-muted"><Link href="/signin?next=/dashboard/billing" className="font-semibold text-brand">Log in</Link> or <Link href="/signup" className="font-semibold text-brand">create a free account</Link> to see the bank transfer details.</p>
-            )}
+            <h2 id="how-paid-plans-work" className="text-xl">Paying by card through Paystack</h2>
+            <p className="mt-2 text-sm text-ink">Pay by debit or credit card on Paystack&apos;s secure page. Your plan activates once Paystack confirms the payment.</p>
+            <Link href="/dashboard/billing#card" className="btn-primary mt-5 w-full sm:w-auto">Go to Billing</Link>
           </div>
         </section>
 
