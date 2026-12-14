@@ -18,8 +18,8 @@ const BEST_FOR: Record<PlanId, string> = {
 
 const CTA: Record<PlanId, string> = { free: 'Get Started Free', pro: 'Upgrade to Pro', premium: 'Upgrade to Premium' };
 
-// Added features being tested for a later phase — shown separately, never as live plan features.
-const COMING_SOON = [
+// Additional features included with AgreedLink.
+const ADDITIONAL_FEATURES = [
   { title: 'Approval + deposit in one link', body: 'Your client approves and pays the deposit in the same step.' },
   { title: 'Live revision counter', body: 'See revisions used and remaining, and price extra revisions clearly.' },
   { title: 'WhatsApp-native change requests', body: 'Clients request changes from WhatsApp, recorded against the agreement.' },
@@ -37,7 +37,7 @@ export function HomePricing({ pricing }: { pricing: PublicPricing }) {
         {PLAN_ORDER.map((id) => {
           const plan = PLAN_CONFIG[id];
           const featured = id === 'pro';
-          // Only features that work today are listed. Planned features are not advertised on the pricing cards.
+          // Only live plan features are listed on the pricing cards.
           const live = plan.features.filter((f) => f.live);
           return (
             <article
@@ -92,12 +92,12 @@ export function HomePricing({ pricing }: { pricing: PublicPricing }) {
 
       <p className="mt-6 text-center text-xs text-muted">No automatic renewal. One payment adds one month. Upgrade anytime — when a plan ends, you return to Free and nothing is deleted.</p>
 
-      {/* Additional features, being tested — clearly labelled, not sold as live. */}
+      {/* Additional features included with AgreedLink. */}
       <div className="mt-8 rounded-2xl border border-line bg-white p-6 shadow-sm">
-        <h3 className="text-base font-bold text-navy">More features, being tested for a later phase</h3>
-        <p className="mt-1 text-sm text-muted">These are not available yet. They will only be offered once they are built and tested.</p>
+        <h3 className="text-base font-bold text-navy">More features included</h3>
+        <p className="mt-1 text-sm text-muted">Included with AgreedLink, to help you agree the work, track changes, and get paid with confidence.</p>
         <ul className="mt-4 grid gap-4 sm:grid-cols-2">
-          {COMING_SOON.map((f) => (
+          {ADDITIONAL_FEATURES.map((f) => (
             <li key={f.title} className="flex items-start gap-2 text-sm text-ink">
               <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
               <span><span className="font-semibold text-navy">{f.title}</span> — {f.body}</span>
