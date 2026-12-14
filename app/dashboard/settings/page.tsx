@@ -33,11 +33,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: { e
 
   return (
     <div className="max-w-xl space-y-5">
-      <h1 className="text-2xl sm:text-3xl">Settings</h1>
+      <div>
+        <h1 className="text-2xl sm:text-3xl">Settings</h1>
+        <p className="mt-1 text-sm text-muted">Your account, business and preferences — all in one place.</p>
+      </div>
       <Notice error={searchParams.error} ok={searchParams.ok} />
-      <Link href="/affiliate" className="card flex items-center justify-between gap-3 hover:bg-page">
-        <span><span className="block text-lg font-semibold">Earn with referrals</span><span className="hint">Share AgreedLink and earn commissions.</span></span>
-        <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden="true" />
+      <Link href="/affiliate" className="relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl bg-navy p-5 text-white shadow-[0_8px_30px_rgba(7,26,61,0.25)]">
+        <span><span className="block text-lg font-semibold text-white">Earn with referrals</span><span className="mt-1 block text-sm text-blue-100">Share AgreedLink and earn commissions when people you refer subscribe.</span></span>
+        <ChevronRight size={18} className="shrink-0 text-white" aria-hidden="true" />
       </Link>
       <AvatarUploader userId={user.id} currentUrl={avatarUrl} initials={initials} hasPhoto={Boolean(profile.avatar_path)} />
 
@@ -83,8 +86,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: { e
         </div>
 
         <div className="border-t border-line pt-4"><h2 className="text-lg">Preferences</h2></div>
+        <div className="rounded-xl border border-brand/20 bg-brand-soft p-3 text-sm text-navy">
+          <p className="font-semibold">Default currency is for new agreements only.</p>
+          <p className="mt-1 text-muted">Your AgreedLink subscription is always billed in US dollars — Pro $9 per month, Premium $24 per month, or $1.50 per agreement — and paid by card through Paystack. Your default currency never changes what you pay for AgreedLink.</p>
+        </div>
         <TimezoneField defaultValue={profile.timezone} zones={zoneList} />
-        <CurrencyField id="default_currency" name="default_currency" label="Default currency" defaultValue={profile.default_currency} currencies={currencyOptions()} hint="Used for new agreements and for prices on the pricing and billing pages. Each agreement keeps the currency it was created in, and AgreedLink never converts amounts." />
+        <CurrencyField id="default_currency" name="default_currency" label="Default currency" defaultValue={profile.default_currency} currencies={currencyOptions()} detectUserCurrency hint="Used for new agreements only. Each agreement keeps the currency it was created in, and AgreedLink never converts amounts." />
 
         <div className="sticky bottom-[68px] z-10 -mx-5 border-t border-line bg-white/95 p-3 backdrop-blur sm:-mx-6 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
           <SubmitButton pendingText="Saving…" className="w-full md:w-auto">Save settings</SubmitButton>
