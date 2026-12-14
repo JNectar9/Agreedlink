@@ -35,9 +35,9 @@ export function PricingPlans({ mode, prices, limits, currentPlan }: Props) {
             <p className="mt-1 text-sm text-muted">{PLAN_TAGLINE[id]}</p>
             <p className="mt-4 text-4xl font-bold text-navy">
               {headline}
-              <span className="text-base font-medium text-muted">{id === 'free' ? ' forever' : '/month'}</span>
+              <span className="text-base font-medium text-muted">{id === 'free' ? '' : '/month'}</span>
             </p>
-            <p className="mt-1 text-xs text-muted">{id === 'free' ? 'No payment needed.' : 'Billed in US dollars.'}</p>
+            <p className="mt-1 text-xs text-muted">{id === 'free' ? '3 trial agreements in total. No card required.' : 'Billed in US dollars.'}</p>
 
             <div className="mt-5">
               <p className="text-xs font-semibold uppercase tracking-wide text-ok">Available now</p>
@@ -68,7 +68,7 @@ export function PricingPlans({ mode, prices, limits, currentPlan }: Props) {
             <div className="pt-6">
               {id === 'free' ? (
                 mode === 'public'
-                  ? <Link href="/signup" className="btn-secondary w-full">Get started free</Link>
+                  ? <Link href="/signup" className="btn-secondary w-full">Start Free Trial</Link>
                   : (isCurrent ? <p className="text-center text-xs text-muted">Your current plan.</p> : null)
               ) : (
                 <Link href={`/dashboard/billing?plan=${id}#card`} className={`${featured ? 'btn-primary' : 'btn-secondary'} w-full`}>
