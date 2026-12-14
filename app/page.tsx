@@ -143,6 +143,19 @@ export default async function HomePage() {
                 </div>
               ))}
             </div>
+            {/* Example of what a client sees — Version 1, sample data for illustration only. */}
+            <div className="mx-auto mt-8 max-w-xl rounded-2xl border border-line bg-page p-5 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-base font-bold text-navy">Website Redesign</p>
+                <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-navy">Version 1</span>
+              </div>
+              <p className="mt-1 text-sm text-muted">5 pages · 14 days · 2 revisions included</p>
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <p className="text-2xl font-extrabold text-navy">$1,000</p>
+                <span className="rounded-full bg-brand px-4 py-2 text-xs font-semibold text-white">Approve agreement</span>
+              </div>
+              <p className="mt-3 text-xs text-muted">Example — sample data for illustration. Approval records the name and time; it does not verify identity.</p>
+            </div>
           </div>
         </section>
 
