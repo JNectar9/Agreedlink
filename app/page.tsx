@@ -12,15 +12,21 @@ export const dynamic = 'force-dynamic';
 
 // Three highlights only. Public links and "work with confidence" are covered in the feature list further down.
 const highlights = [
-  { title: 'Get Client Approval', body: 'Share your work and receive approval easily.', Icon: ShieldCheck },
-  { title: 'Manage Changes', body: 'Handle requests with clear cost and timeline.', Icon: GitCompare },
-  { title: 'Track Everything', body: 'Keep a complete history of agreements.', Icon: History }
+  { title: 'Get Client Approval', body: 'Share your work and get a clear yes — recorded with a name and timestamp.', Icon: ShieldCheck },
+  { title: 'Manage Changes', body: 'Price, date and scope changes are proposed, compared and approved in writing.', Icon: GitCompare },
+  { title: 'Track Everything', body: 'Every version and decision stays in one complete history.', Icon: History }
 ];
 
 const steps = [
-  { title: 'Create Agreement', body: 'Add project details, cost and deadline.', Icon: FileCheck2, tone: 'bg-brand-soft text-brand' },
-  { title: 'Share with Client', body: 'Copy the link or send it by WhatsApp or email.', Icon: Share2, tone: 'bg-brand-soft text-brand' },
-  { title: 'Get Approval', body: 'Your client approves and the decision is recorded with a timestamp.', Icon: CheckCircle2, tone: 'bg-ok-bg text-ok' }
+  { title: 'Create Agreement', body: 'Add the scope, price, deadline and revision limit.', Icon: FileCheck2, tone: 'bg-brand-soft text-brand' },
+  { title: 'Share with Client', body: 'Send a private link by WhatsApp or email. No account needed for your client.', Icon: Share2, tone: 'bg-brand-soft text-brand' },
+  { title: 'Get Approval', body: 'Your client approves, asks a question or declines. The decision is recorded with a timestamp.', Icon: CheckCircle2, tone: 'bg-ok-bg text-ok' }
+];
+
+const clientSteps = [
+  { title: 'Open the link', body: 'No account, no app to install. It works on any phone or computer.' },
+  { title: 'Review the terms', body: 'Scope, price, deadline and revisions — all in one place.' },
+  { title: 'Approve or ask', body: 'Approve, ask a question or decline. You are notified of the decision.' }
 ];
 
 const problems = [
@@ -31,13 +37,13 @@ const problems = [
 
 const features = [
   { title: 'Public approval links', body: 'Clients approve without creating an account. Send by WhatsApp, email, or any app.', Icon: Link2 },
-  { title: 'Locked approved versions', body: 'Approved terms are never silently edited.', Icon: ShieldCheck },
-  { title: 'Revision limits in writing', body: 'State what counts as a revision and what is not included.', Icon: ListChecks },
+  { title: 'Locked approved versions', body: 'Once approved, terms cannot be silently edited. Changes need a new approval.', Icon: ShieldCheck },
+  { title: 'Revision limits in writing', body: 'State what counts as a revision — and what is not included.', Icon: ListChecks },
   { title: 'Change requests', body: 'Compare current and proposed price, date, and scope side by side.', Icon: GitCompare },
   { title: 'Updated prices and deadlines', body: 'Current terms always match the last approved version.', Icon: RefreshCw },
-  { title: 'Activity history', body: 'Every action is logged with who, what, and when.', Icon: History },
+  { title: 'Activity history', body: 'Every action is logged with who did it, what changed, and when.', Icon: History },
   { title: 'Link opened status', body: 'See when a link was first and last opened.', Icon: Clock },
-  { title: 'Notifications and templates', body: 'Know when a customer decides, and start from a template.', Icon: MessageCircle }
+  { title: 'Notifications and templates', body: 'Know the moment a customer decides, and start faster from a template.', Icon: MessageCircle }
 ];
 
 export default async function HomePage() {
@@ -45,9 +51,9 @@ export default async function HomePage() {
 
   // The payment answer follows what is actually switched on, so the page never promises a method that is not live.
   const payAnswer = pricing.paystackEnabled
-    ? 'You can pay by card through Paystack, charged in naira (NGN), or by manual bank transfer in naira. A card payment activates your plan once Paystack confirms it. A bank transfer is activated by an administrator after they verify your payment reference. Sign in and open Billing to choose.'
-    : 'Pay by manual bank transfer in naira to the account shown on the Billing page, then send your payment reference. An administrator verifies the payment and activates your plan, and nothing changes until it is approved. Online card payment is not available yet.';
-  const faqItems = FAQ.map((item) => (item.q === 'When will paid plans be available?' ? { q: 'How do I pay for Pro or Premium?', a: payAnswer } : item));
+    ? 'You can pay by card through Paystack. Pro is $9 per month and Premium is $24 per month. A card payment activates your plan once Paystack confirms it. Sign in and open Billing to choose.'
+    : 'Online card payment through Paystack is not available yet.';
+  const faqItems = FAQ.map((item) => (item.q === 'How do I pay for Pro or Premium?' ? { q: 'How do I pay for Pro or Premium?', a: payAnswer } : item));
 
   return (
     <>
@@ -66,15 +72,17 @@ export default async function HomePage() {
                 <span className="block text-brand">&ldquo;I never said that.&rdquo;</span>
               </h1>
               <p className="mt-5 max-w-lg text-base text-muted sm:text-lg">
-                Send one link. Get client approval recorded with a timestamp. Keep a clear history of agreed work and changes.
+                Send one link. Get client approval in writing — with a name and timestamp. Keep a clear, locked history of what was agreed and what changed.
               </p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">
                 <Link href="/signup" className="btn-primary px-6">Get Started Free <ArrowRight size={16} aria-hidden="true" /></Link>
                 <Link href="#how-it-works" className="btn-secondary px-6"><Play size={14} className="text-brand" aria-hidden="true" /> See How It Works</Link>
               </div>
-              <p className="mt-4 flex items-center gap-2 text-xs font-medium text-muted">
-                <ShieldCheck size={16} className="text-brand" aria-hidden="true" /> No payment required to get started
-              </p>
+              <ul className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-muted">
+                <li className="flex items-center gap-1.5"><CheckCircle2 size={15} className="text-brand" aria-hidden="true" /> No card required</li>
+                <li className="flex items-center gap-1.5"><CheckCircle2 size={15} className="text-brand" aria-hidden="true" /> Client needs no account</li>
+                <li className="flex items-center gap-1.5"><CheckCircle2 size={15} className="text-brand" aria-hidden="true" /> No automatic renewal</li>
+              </ul>
             </div>
             <div className="animate-fade-up [animation-delay:150ms]"><HeroPreview /></div>
           </div>
@@ -87,7 +95,7 @@ export default async function HomePage() {
               <li key={title} className="flex flex-col items-center px-5 py-6 text-center">
                 <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-soft text-brand" aria-hidden="true"><Icon size={24} /></span>
                 <h2 className="mt-3 text-base font-bold text-navy">{title}</h2>
-                <p className="mt-1 max-w-[16rem] text-sm text-muted">{body}</p>
+                <p className="mt-1 max-w-[18rem] text-sm text-muted">{body}</p>
               </li>
             ))}
           </ul>
@@ -100,7 +108,7 @@ export default async function HomePage() {
               <span aria-hidden="true" className="block h-0.5 w-12 bg-brand" />
               <p className="mt-3 text-sm font-semibold text-navy">How AgreedLink Works</p>
               <h2 className="mt-1 text-3xl font-extrabold text-navy sm:text-4xl">Get started in 3 simple steps</h2>
-              <p className="mt-3 text-muted">Create an agreement, share it with your client, and get approval. It&apos;s that easy.</p>
+              <p className="mt-3 text-muted">Create an agreement, share it with your client, and get approval in writing. It&apos;s that easy.</p>
               <Link href="/signup" className="btn-primary mt-6 px-6">Start Free Now <ArrowRight size={16} aria-hidden="true" /></Link>
             </div>
             <ol className="grid items-stretch gap-6 md:grid-cols-[1fr_auto_1fr_auto_1fr]">
@@ -119,13 +127,32 @@ export default async function HomePage() {
           </div>
         </section>
 
+        {/* What your client sees */}
+        <section className="bg-white py-14 sm:py-16">
+          <div className="mx-auto max-w-6xl px-4">
+            <span aria-hidden="true" className="block h-0.5 w-12 bg-brand" />
+            <p className="mt-3 text-sm font-semibold text-navy">For your client</p>
+            <h2 className="mt-1 max-w-xl text-3xl font-extrabold text-navy sm:text-4xl">For your client, it&apos;s just one link</h2>
+            <p className="mt-3 max-w-2xl text-muted">No signup, no confusing dashboard. Your client opens the link, sees exactly what you agreed, and decides.</p>
+            <div className="mt-8 grid gap-4 md:grid-cols-3">
+              {clientSteps.map((s, i) => (
+                <div key={s.title} className="card">
+                  <p className="text-xs font-bold uppercase tracking-wide text-brand">Step {i + 1}</p>
+                  <h3 className="mt-2 text-lg">{s.title}</h3>
+                  <p className="mt-2 text-sm text-muted">{s.body}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
         {/* Pricing */}
         <section id="pricing" className="scroll-mt-16 bg-white py-14 sm:py-16">
           <div className="mx-auto max-w-6xl px-4">
             <div className="text-center">
               <span aria-hidden="true" className="mx-auto block h-0.5 w-12 bg-brand" />
               <h2 className="mt-3 text-3xl font-extrabold text-navy sm:text-4xl">Simple, Transparent Pricing</h2>
-              <p className="mx-auto mt-2 max-w-xl text-muted">Choose the plan that fits your needs. Upgrade anytime.</p>
+              <p className="mx-auto mt-2 max-w-xl text-muted">Prices in US dollars. Upgrade anytime. No automatic renewal.</p>
             </div>
             <div className="mt-10"><HomePricing pricing={pricing} /></div>
           </div>
@@ -133,7 +160,10 @@ export default async function HomePage() {
 
         {/* What you get */}
         <section id="features" className="mx-auto max-w-6xl scroll-mt-16 px-4 py-14 sm:py-16">
-          <h2 className="text-2xl sm:text-3xl">What you get today</h2>
+          <span aria-hidden="true" className="block h-0.5 w-12 bg-brand" />
+          <p className="mt-3 text-sm font-semibold text-navy">Features</p>
+          <h2 className="mt-1 text-2xl sm:text-3xl">Everything you need to prove what was agreed</h2>
+          <p className="mt-3 max-w-2xl text-muted">Only features that work today are listed here. Planned features are labelled as coming soon on the pricing page.</p>
           <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {features.map(({ title, body, Icon }) => (
               <li key={title} className="card !p-5 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg">
@@ -143,7 +173,7 @@ export default async function HomePage() {
               </li>
             ))}
           </ul>
-          <p className="mt-4 text-sm text-muted">File attachments, PDF records, and automatic email reminders are planned but not built yet.</p>
+          <p className="mt-4 text-sm text-muted">Coming soon: customer invitations by email, advanced templates and team workspaces.</p>
         </section>
 
         {/* Why */}
@@ -158,7 +188,9 @@ export default async function HomePage() {
         </section>
 
         <section id="faq" className="mx-auto max-w-3xl scroll-mt-16 px-4 py-14 sm:py-16">
-          <h2 className="text-2xl sm:text-3xl">Frequently asked questions</h2>
+          <span aria-hidden="true" className="block h-0.5 w-12 bg-brand" />
+          <p className="mt-3 text-sm font-semibold text-navy">Questions</p>
+          <h2 className="mt-1 text-2xl sm:text-3xl">Frequently asked questions</h2>
           <div className="mt-6"><Faq items={faqItems} /></div>
         </section>
 
@@ -169,7 +201,7 @@ export default async function HomePage() {
             <div className="relative flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
               <div className="max-w-2xl">
                 <h2 className="text-2xl !text-white sm:text-3xl">Start every project with clarity and confidence.</h2>
-                <p className="mt-2 text-blue-100">Join freelancers and small businesses who want clearer agreements and better client relationships.</p>
+                <p className="mt-2 text-blue-100">Create your first agreement free — no card required. Your client needs no account to approve it.</p>
               </div>
               <Link href="/signup" className="btn-primary shrink-0 px-6">Get Started Free <ArrowRight size={16} aria-hidden="true" /></Link>
             </div>
