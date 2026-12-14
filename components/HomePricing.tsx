@@ -5,18 +5,18 @@ import { type PublicPricing } from '@/lib/pricing-format';
 import { usdShort } from '@/lib/subscriptions';
 
 const TAGLINE: Record<PlanId, string> = {
-  free: 'For trying AgreedLink on a real project — get your first approval in writing.',
+  free: 'Try AgreedLink on a real project — 3 agreements free, no card required.',
   pro: 'For freelancers and consultants with a steady flow of client work.',
   premium: 'For small businesses managing many agreements at once.'
 };
 
 const BEST_FOR: Record<PlanId, string> = {
-  free: 'Best for: your first real agreement',
+  free: 'Best for: your first 3 agreements',
   pro: 'Best for: regular client work, every week',
   premium: 'Best for: a busy pipeline, with reporting and priority support'
 };
 
-const CTA: Record<PlanId, string> = { free: 'Get Started Free', pro: 'Upgrade to Pro', premium: 'Upgrade to Premium' };
+const CTA: Record<PlanId, string> = { free: 'Start Free Trial', pro: 'Upgrade to Pro', premium: 'Upgrade to Premium' };
 
 // Additional features included with AgreedLink.
 const ADDITIONAL_FEATURES = [
@@ -56,11 +56,11 @@ export function HomePricing({ pricing }: { pricing: PublicPricing }) {
 
               <p className="mt-4 text-4xl font-extrabold text-navy">
                 {id === 'free' ? '$0' : usdShort(usd(id))}
-                <span className="text-base font-medium text-muted"> /month</span>
+                <span className="text-base font-medium text-muted">{id === 'free' ? '' : ' /month'}</span>
               </p>
               <p className="mt-1 min-h-[2.5rem] text-xs text-muted">
                 {id === 'free'
-                  ? 'No payment needed. No card required.'
+                  ? '3 trial agreements in total. No card required.'
                   : `Billed in US dollars.`}
               </p>
 
@@ -90,7 +90,7 @@ export function HomePricing({ pricing }: { pricing: PublicPricing }) {
         })}
       </div>
 
-      <p className="mt-6 text-center text-xs text-muted">No automatic renewal. One payment adds one month. Upgrade anytime — when a plan ends, you return to Free and nothing is deleted.</p>
+      <p className="mt-6 text-center text-xs text-muted">No automatic renewal. One payment adds one month. After your 3 trial agreements, choose Pro $9/month, Premium $24/month, or $1.50 per agreement. When a paid plan ends, your trial does not restart — choose a paid option to create more agreements.</p>
 
       {/* Additional features included with AgreedLink. */}
       <div className="mt-8 rounded-2xl border border-line bg-white p-6 shadow-sm">
