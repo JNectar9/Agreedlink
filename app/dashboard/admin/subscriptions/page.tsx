@@ -92,3 +92,70 @@ export default async function AdminSubscriptionsPage({ searchParams }: { searchP
       <Notice error={searchParams.error} ok={searchParams.ok} />
       {loadError ? <Notice error={subscriptionErrorCopy(loadError)} /> : null}
       {statsMissing ? <Notice error="The dashboard figures need the migration 20261102_admin_subscription_dashboard.sql. Run it in Supabase; everything else on this page still works." /> : dashRes.error ? <Notice error={subscriptionErrorCopy(dashRes.error)} /> : null}
+{stats ? (
+  <>
+    <p className="-mt-3 text-sm text-muted">Overview of your AgreedLink subscriptions. Figures are live from the database, updated {formatDateTime(stats.generatedAt || new Date().toISOString(), tz)}.</p>
+
+    <section aria-label="Key figures" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="rounded-2xl border border-blue-100 bg-blue-50 p-5">
+        <div className="flex items-center gap-2 text-sm font-medium text-navy"><Users size={18} aria-hidden="true" /> Total users</div>
+        <p className="mt-2 text-3xl font-bold text-navy">{stats.usersTotal.toLocaleString('en-US')}</p>
+        <p className="text-xs text-ok">+{stats.usersThisMonth.toLocaleString('en-US')} this month</p>
+        <div className="mt-3 border-t border-blue-100 pt-3">
+          <p className="text-xs text-muted">Active subscribers</p>
+          <p className="text-2xl font-bold text-navy">{(stats.subscribersPro + stats.subscribersPremium).toLocaleString('en-US')}</p>
+          <p className="text-xs text-muted">Pro: {stats.subscribersPro} | Premium: {stats.subscribersPremium}{stats.subscribersComplimentary ? ` | Complimentary: ${stats.subscribersComplimentary}` : ''}</p>
+        </div>
+      </div>
+      <div className="rounded-2xl border border-green-100 bg-green-50 p-5">
+        <div className="flex items-center gap-2 text-sm font-medium text-navy"><Wallet size={18} aria-hidden="true" /> Total revenue (lifetime)</div>
+        <p className="mt-2 text-3xl font-bold text-navy">{formatMinorSafe(stats.revenueLifetimeMinor, stats.currency)}</p>
+        <p className="mt-3 border-t border-green-100 pt-3 text-xs text-muted">
+          Card {formatMinorSafe(stats.revenueCardLifetimeMinor, stats.currency)} | Past manual payments {formatMinorSafe(stats.revenueBankLifetimeMinor, stats.currency)}. Complimentary grants are not counted.
+          {stats.revenueUsdLifetimeMinor > 0 ? ` Earlier payments recorded in dollars, not included above: ${formatMinorSafe(stats.revenueUsdLifetimeMinor, 'USD')}.` : ''}
+        </p>
+      </div>
+      <div className="rounded-2xl border border-purple-100 bg-purple-50 p-5">
+        <div className="flex items-center gap-2 text-sm font-medium text-navy"><TrendingUp size={18} aria-hidden="true" /> This month revenue</div>
+        <p className="mt-2 text-3xl font-bold text-navy">{formatMinorSafe(stats.revenueMonthMinor, stats.currency)}</p>
+        <div className="mt-3 border-t border-purple-100 pt-3">
+          <p className="text-xs text-muted">Pending expected</p>
+          <p className="text-2xl font-bold text-warn">{formatMinorSafe(stats.pendingExpectedMinor, stats.currency)}</p>
+          <p className="text-xs text-muted">From {stats.requestsPending} request{stats.requestsPending === 1 ? '' : 's'} waiting for review</p>
+        </div>
+      </div>
+      <div className="rounded-2xl border border-amber-100 bg-amber-50 p-5">
+        <div className="flex items-center gap-2 text-sm font-medium text-navy"><Bell size={18} aria-hidden="true" /> Requests overview</div>
+        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+          <Link href={`${back('pending', userId, range)}#requests`} className="rounded-lg p-1 hover:bg-white/60"><p className="text-2xl font-bold text-navy">{stats.requestsPending}</p><p className="text-xs font-medium text-warn">Pending</p></Link>
+          <Link href={`${back('approved', userId, range)}#requests`} className="rounded-lg p-1 hover:bg-white/60"><p className="text-2xl font-bold text-navy">{stats.requestsApproved}</p><p className="text-xs font-medium text-ok">Approved</p></Link>
+          <Link href={`${back('rejected', userId, range)}#requests`} className="rounded-lg p-1 hover:bg-white/60"><p className="text-2xl font-bold text-navy">{stats.requestsRejected}</p><p className="text-xs font-medium text-bad">Rejected</p></Link>
+          <Link href="/dashboard/admin/affiliates" className="btn-secondary">Affiliates</Link>
+        </div>
+        <div className="mt-3 flex items-center gap-2 border-t border-amber-100 pt-3 text-sm text-navy"><CalendarClock size={16} aria-hidden="true" /> Expiring in 7 days <strong className="ml-auto text-xl text-brand">{stats.expiring7d}</strong></div>
+      </div>
+    </section>
+
+    <div className="grid gap-4 lg:grid-cols-3">
+      <section className="card lg:col-span-2" aria-label="Revenue trend">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg">Revenue trend</h2>
+          <div className="flex gap-1 text-sm" role="group" aria-label="Chart range">
+            {([6, 12] as const).map((m) => (
+              <Link key={m} href={back(status, userId, m)} aria-current={m === range ? 'true' : undefined}
+                className={`rounded-full px-3 py-1.5 font-medium ${m === range ? 'bg-brand text-white' : 'border border-line bg-white text-navy'}`}>Last {m} months</Link>
+            ))}
+          </div>
+        </div>
+        <div className="mt-3"><RevenueChart trend={stats.trend} currency={stats.currency} /></div>
+      </section>
+      <section className="card" aria-label="Quick actions">
+        <h2 className="text-lg">Quick actions</h2>
+        <div className="mt-3 grid grid-cols-2 gap-3 text-sm font-semibold text-navy">
+          <Link href="#manage" className="flex min-h-[72px] flex-col items-start justify-center gap-1 rounded-xl border border-line p-3 hover:bg-brand-soft"><CreditCard size={20} className="text-brand" aria-hidden="true" /> Manage subscriptions</Link>
+          <Link href="#settings" className="flex min-h-[72px] flex-col items-start justify-center gap-1 rounded-xl border border-line p-3 hover:bg-brand-soft"><Settings size={20} className="text-ok" aria-hidden="true" /> Update settings</Link>
+          <Link href={`${back('pending', userId, range)}#requests`} className="flex min-h-[72px] flex-col items-start justify-center gap-1 rounded-xl border border-line p-3 hover:bg-brand-soft"><Bell size={20} className="text-warn" aria-hidden="true" /> Review requests</Link>
+          <a href={`mailto:${cfg?.support_email?.trim() || SITE.email}`} className="flex min-h-[72px] flex-col items-start justify-center gap-1 rounded-xl border border-line p-3 hover:bg-brand-soft"><Mail size={20} className="text-brand" aria-hidden="true" /> Contact support</a>
+        </div>
+      </section>
+    </div>
