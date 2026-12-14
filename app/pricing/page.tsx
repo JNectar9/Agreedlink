@@ -66,6 +66,18 @@ export default async function PricingPage() {
           </div>
         </section>
 
+        {/* Additional features included with AgreedLink. */}
+        <section aria-labelledby="more-features" className="mt-12 rounded-2xl border border-line bg-white p-6 shadow-sm">
+          <h2 id="more-features" className="text-xl">More features included</h2>
+          <p className="mt-2 text-sm text-muted">Included with AgreedLink, to help you agree the work, track changes, and get paid with confidence.</p>
+          <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+            <li className="text-sm text-ink"><span className="font-semibold text-navy">Approval + deposit in one link</span> — your client approves and pays the deposit in the same step.</li>
+            <li className="text-sm text-ink"><span className="font-semibold text-navy">Live revision counter</span> — see revisions used and remaining, and price extra revisions clearly.</li>
+            <li className="text-sm text-ink"><span className="font-semibold text-navy">WhatsApp-native change requests</span> — clients request changes from WhatsApp, recorded against the agreement.</li>
+            <li className="text-sm text-ink"><span className="font-semibold text-navy">Verified proof of approval</span> — a tamper-evident record of who approved what, and when.</li>
+          </ul>
+        </section>
+
         <section aria-labelledby="pricing-questions" className="mt-12">
           <h2 id="pricing-questions" className="text-2xl">Questions</h2>
           <div className="mt-4 divide-y divide-line rounded-2xl border border-line bg-white">
