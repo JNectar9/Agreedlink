@@ -44,6 +44,7 @@ function back(status: Filter, user?: string, range: 6 | 12 = 6) {
 
 export default async function AdminSubscriptionsPage({ searchParams }: { searchParams: { status?: string; user?: string; range?: string; focus?: string; act?: string; error?: string; ok?: string } }) {
   const { supabase, profile } = await requireSession();
+  // Secure access: the existing is_admin() function decides. Everyone else gets a normal "not found" page.
   const { data: isAdmin } = await supabase.rpc('is_admin');
   if (isAdmin !== true) notFound();
 
@@ -64,11 +65,13 @@ export default async function AdminSubscriptionsPage({ searchParams }: { searchP
   ]);
   const pendingAll = (pendingRes.data ?? []) as AdminRequest[];
   const requests = (status === 'pending' ? pendingAll : ((reqRes?.data ?? []) as AdminRequest[]));
+  // Generated payment references (AGL-...). Looked up separately so this page keeps working before the migration is run.
   const refIds = Array.from(new Set([...pendingAll, ...requests].map((r) => r.id)));
   const refRes = refIds.length > 0 ? await supabase.rpc('admin_request_references', { p_ids: refIds }) : null;
   const refs = ((refRes && !refRes.error ? refRes.data : null) ?? {}) as Record<string, string>;
   const stats = parseDashboard(dashRes.data);
   const statsMissing = dashRes.error?.code === 'PGRST202' || dashRes.error?.code === '42883';
+  // Newest first for the compact panel.
   const pendingPanel = [...pendingAll].reverse().slice(0, 5);
   const cfg = (cfgRes.data ?? null) as PublicConfig | null;
   const ngn = ngnPricesFromConfig(cfgRes.data);
@@ -92,70 +95,293 @@ export default async function AdminSubscriptionsPage({ searchParams }: { searchP
       <Notice error={searchParams.error} ok={searchParams.ok} />
       {loadError ? <Notice error={subscriptionErrorCopy(loadError)} /> : null}
       {statsMissing ? <Notice error="The dashboard figures need the migration 20261102_admin_subscription_dashboard.sql. Run it in Supabase; everything else on this page still works." /> : dashRes.error ? <Notice error={subscriptionErrorCopy(dashRes.error)} /> : null}
-{stats ? (
-  <>
-    <p className="-mt-3 text-sm text-muted">Overview of your AgreedLink subscriptions. Figures are live from the database, updated {formatDateTime(stats.generatedAt || new Date().toISOString(), tz)}.</p>
 
-    <section aria-label="Key figures" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <div className="rounded-2xl border border-blue-100 bg-blue-50 p-5">
-        <div className="flex items-center gap-2 text-sm font-medium text-navy"><Users size={18} aria-hidden="true" /> Total users</div>
-        <p className="mt-2 text-3xl font-bold text-navy">{stats.usersTotal.toLocaleString('en-US')}</p>
-        <p className="text-xs text-ok">+{stats.usersThisMonth.toLocaleString('en-US')} this month</p>
-        <div className="mt-3 border-t border-blue-100 pt-3">
-          <p className="text-xs text-muted">Active subscribers</p>
-          <p className="text-2xl font-bold text-navy">{(stats.subscribersPro + stats.subscribersPremium).toLocaleString('en-US')}</p>
-          <p className="text-xs text-muted">Pro: {stats.subscribersPro} | Premium: {stats.subscribersPremium}{stats.subscribersComplimentary ? ` | Complimentary: ${stats.subscribersComplimentary}` : ''}</p>
-        </div>
-      </div>
-      <div className="rounded-2xl border border-green-100 bg-green-50 p-5">
-        <div className="flex items-center gap-2 text-sm font-medium text-navy"><Wallet size={18} aria-hidden="true" /> Total revenue (lifetime)</div>
-        <p className="mt-2 text-3xl font-bold text-navy">{formatMinorSafe(stats.revenueLifetimeMinor, stats.currency)}</p>
-        <p className="mt-3 border-t border-green-100 pt-3 text-xs text-muted">
-          Card {formatMinorSafe(stats.revenueCardLifetimeMinor, stats.currency)} | Past manual payments {formatMinorSafe(stats.revenueBankLifetimeMinor, stats.currency)}. Complimentary grants are not counted.
-          {stats.revenueUsdLifetimeMinor > 0 ? ` Earlier payments recorded in dollars, not included above: ${formatMinorSafe(stats.revenueUsdLifetimeMinor, 'USD')}.` : ''}
-        </p>
-      </div>
-      <div className="rounded-2xl border border-purple-100 bg-purple-50 p-5">
-        <div className="flex items-center gap-2 text-sm font-medium text-navy"><TrendingUp size={18} aria-hidden="true" /> This month revenue</div>
-        <p className="mt-2 text-3xl font-bold text-navy">{formatMinorSafe(stats.revenueMonthMinor, stats.currency)}</p>
-        <div className="mt-3 border-t border-purple-100 pt-3">
-          <p className="text-xs text-muted">Pending expected</p>
-          <p className="text-2xl font-bold text-warn">{formatMinorSafe(stats.pendingExpectedMinor, stats.currency)}</p>
-          <p className="text-xs text-muted">From {stats.requestsPending} request{stats.requestsPending === 1 ? '' : 's'} waiting for review</p>
-        </div>
-      </div>
-      <div className="rounded-2xl border border-amber-100 bg-amber-50 p-5">
-        <div className="flex items-center gap-2 text-sm font-medium text-navy"><Bell size={18} aria-hidden="true" /> Requests overview</div>
-        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-          <Link href={`${back('pending', userId, range)}#requests`} className="rounded-lg p-1 hover:bg-white/60"><p className="text-2xl font-bold text-navy">{stats.requestsPending}</p><p className="text-xs font-medium text-warn">Pending</p></Link>
-          <Link href={`${back('approved', userId, range)}#requests`} className="rounded-lg p-1 hover:bg-white/60"><p className="text-2xl font-bold text-navy">{stats.requestsApproved}</p><p className="text-xs font-medium text-ok">Approved</p></Link>
-          <Link href={`${back('rejected', userId, range)}#requests`} className="rounded-lg p-1 hover:bg-white/60"><p className="text-2xl font-bold text-navy">{stats.requestsRejected}</p><p className="text-xs font-medium text-bad">Rejected</p></Link>
-          <Link href="/dashboard/admin/affiliates" className="btn-secondary">Affiliates</Link>
-        </div>
-        <div className="mt-3 flex items-center gap-2 border-t border-amber-100 pt-3 text-sm text-navy"><CalendarClock size={16} aria-hidden="true" /> Expiring in 7 days <strong className="ml-auto text-xl text-brand">{stats.expiring7d}</strong></div>
-      </div>
-    </section>
+      {stats ? (
+        <>
+          <p className="-mt-3 text-sm text-muted">Overview of your AgreedLink subscriptions. Figures are live from the database, updated {formatDateTime(stats.generatedAt || new Date().toISOString(), tz)}.</p>
 
-    <div className="grid gap-4 lg:grid-cols-3">
-      <section className="card lg:col-span-2" aria-label="Revenue trend">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg">Revenue trend</h2>
-          <div className="flex gap-1 text-sm" role="group" aria-label="Chart range">
-            {([6, 12] as const).map((m) => (
-              <Link key={m} href={back(status, userId, m)} aria-current={m === range ? 'true' : undefined}
-                className={`rounded-full px-3 py-1.5 font-medium ${m === range ? 'bg-brand text-white' : 'border border-line bg-white text-navy'}`}>Last {m} months</Link>
-            ))}
+          <section aria-label="Key figures" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="rounded-2xl border border-blue-100 bg-blue-50 p-5">
+              <div className="flex items-center gap-2 text-sm font-medium text-navy"><Users size={18} aria-hidden="true" /> Total users</div>
+              <p className="mt-2 text-3xl font-bold text-navy">{stats.usersTotal.toLocaleString('en-US')}</p>
+              <p className="text-xs text-ok">+{stats.usersThisMonth.toLocaleString('en-US')} this month</p>
+              <div className="mt-3 border-t border-blue-100 pt-3">
+                <p className="text-xs text-muted">Active subscribers</p>
+                <p className="text-2xl font-bold text-navy">{(stats.subscribersPro + stats.subscribersPremium).toLocaleString('en-US')}</p>
+                <p className="text-xs text-muted">Pro: {stats.subscribersPro} | Premium: {stats.subscribersPremium}{stats.subscribersComplimentary ? ` | Complimentary: ${stats.subscribersComplimentary}` : ''}</p>
+              </div>
+            </div>
+            <div className="rounded-2xl border border-green-100 bg-green-50 p-5">
+              <div className="flex items-center gap-2 text-sm font-medium text-navy"><Wallet size={18} aria-hidden="true" /> Total revenue (lifetime)</div>
+              <p className="mt-2 text-3xl font-bold text-navy">{formatMinorSafe(stats.revenueLifetimeMinor, stats.currency)}</p>
+              <p className="mt-3 border-t border-green-100 pt-3 text-xs text-muted">
+                Card {formatMinorSafe(stats.revenueCardLifetimeMinor, stats.currency)} | Past manual payments {formatMinorSafe(stats.revenueBankLifetimeMinor, stats.currency)}. Complimentary grants are not counted.
+                {stats.revenueUsdLifetimeMinor > 0 ? ` Earlier payments recorded in dollars, not included above: ${formatMinorSafe(stats.revenueUsdLifetimeMinor, 'USD')}.` : ''}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-purple-100 bg-purple-50 p-5">
+              <div className="flex items-center gap-2 text-sm font-medium text-navy"><TrendingUp size={18} aria-hidden="true" /> This month revenue</div>
+              <p className="mt-2 text-3xl font-bold text-navy">{formatMinorSafe(stats.revenueMonthMinor, stats.currency)}</p>
+              <div className="mt-3 border-t border-purple-100 pt-3">
+                <p className="text-xs text-muted">Pending expected</p>
+                <p className="text-2xl font-bold text-warn">{formatMinorSafe(stats.pendingExpectedMinor, stats.currency)}</p>
+                <p className="text-xs text-muted">From {stats.requestsPending} request{stats.requestsPending === 1 ? '' : 's'} waiting for review</p>
+              </div>
+            </div>
+            <div className="rounded-2xl border border-amber-100 bg-amber-50 p-5">
+              <div className="flex items-center gap-2 text-sm font-medium text-navy"><Bell size={18} aria-hidden="true" /> Requests overview</div>
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                <Link href={`${back('pending', userId, range)}#requests`} className="rounded-lg p-1 hover:bg-white/60"><p className="text-2xl font-bold text-navy">{stats.requestsPending}</p><p className="text-xs font-medium text-warn">Pending</p></Link>
+                <Link href={`${back('approved', userId, range)}#requests`} className="rounded-lg p-1 hover:bg-white/60"><p className="text-2xl font-bold text-navy">{stats.requestsApproved}</p><p className="text-xs font-medium text-ok">Approved</p></Link>
+                <Link href={`${back('rejected', userId, range)}#requests`} className="rounded-lg p-1 hover:bg-white/60"><p className="text-2xl font-bold text-navy">{stats.requestsRejected}</p><p className="text-xs font-medium text-bad">Rejected</p></Link>
+                <Link href="/dashboard/admin/affiliates" className="btn-secondary">Affiliates</Link>
+              </div>
+              <div className="mt-3 flex items-center gap-2 border-t border-amber-100 pt-3 text-sm text-navy"><CalendarClock size={16} aria-hidden="true" /> Expiring in 7 days <strong className="ml-auto text-xl text-brand">{stats.expiring7d}</strong></div>
+            </div>
+          </section>
+
+          <div className="grid gap-4 lg:grid-cols-3">
+            <section className="card lg:col-span-2" aria-label="Revenue trend">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg">Revenue trend</h2>
+                <div className="flex gap-1 text-sm" role="group" aria-label="Chart range">
+                  {([6, 12] as const).map((m) => (
+                    <Link key={m} href={back(status, userId, m)} aria-current={m === range ? 'true' : undefined}
+                      className={`rounded-full px-3 py-1.5 font-medium ${m === range ? 'bg-brand text-white' : 'border border-line bg-white text-navy'}`}>Last {m} months</Link>
+                  ))}
+                </div>
+              </div>
+              <div className="mt-3"><RevenueChart trend={stats.trend} currency={stats.currency} /></div>
+            </section>
+            <section className="card" aria-label="Quick actions">
+              <h2 className="text-lg">Quick actions</h2>
+              <div className="mt-3 grid grid-cols-2 gap-3 text-sm font-semibold text-navy">
+                <Link href="#manage" className="flex min-h-[72px] flex-col items-start justify-center gap-1 rounded-xl border border-line p-3 hover:bg-brand-soft"><CreditCard size={20} className="text-brand" aria-hidden="true" /> Manage subscriptions</Link>
+                <Link href="#settings" className="flex min-h-[72px] flex-col items-start justify-center gap-1 rounded-xl border border-line p-3 hover:bg-brand-soft"><Settings size={20} className="text-ok" aria-hidden="true" /> Update settings</Link>
+                <Link href={`${back('pending', userId, range)}#requests`} className="flex min-h-[72px] flex-col items-start justify-center gap-1 rounded-xl border border-line p-3 hover:bg-brand-soft"><Bell size={20} className="text-warn" aria-hidden="true" /> Review requests</Link>
+                <a href={`mailto:${cfg?.support_email?.trim() || SITE.email}`} className="flex min-h-[72px] flex-col items-start justify-center gap-1 rounded-xl border border-line p-3 hover:bg-brand-soft"><Mail size={20} className="text-brand" aria-hidden="true" /> Contact support</a>
+              </div>
+            </section>
           </div>
-        </div>
-        <div className="mt-3"><RevenueChart trend={stats.trend} currency={stats.currency} /></div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <section className="card" aria-label="Recent approved payments">
+              <div className="flex items-center justify-between gap-2"><h2 className="text-lg">Recent approved payments</h2><Link href={`${back('approved', userId, range)}#requests`} className="text-sm font-semibold text-brand">View all</Link></div>
+              {stats.recentPayments.length === 0 ? <p className="mt-3 text-sm text-muted">No payments recorded yet.</p> : (
+                <ul className="mt-2 divide-y divide-line">
+                  {stats.recentPayments.map((p) => (
+                    <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3 text-sm">
+                      <div className="min-w-0"><p className="truncate font-medium text-navy">{p.email}</p><p className="text-xs text-muted">{formatDateTime(p.approvedAt, tz)}{p.status === 'cancelled' ? ' (cancelled)' : ''}</p></div>
+                      <div className="text-right"><p className="font-semibold text-navy">{formatMinorSafe(p.amountMinor, p.currency)}</p><p className="text-xs text-muted">{planLabel(p.plan)}, {p.months} month{p.months === 1 ? '' : 's'}, {p.source === 'card' ? 'card' : 'past manual payment'}</p></div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <section className="card" aria-label="Pending subscription requests">
+              <div className="flex items-center justify-between gap-2"><h2 className="text-lg">Pending subscription requests</h2><Link href={`${back('pending', userId, range)}#requests`} className="text-sm font-semibold text-brand">View all</Link></div>
+              {pendingPanel.length === 0 ? <p className="mt-3 text-sm text-muted">Nothing is waiting for review.</p> : (
+                <ul className="mt-2 divide-y divide-line">
+                  {pendingPanel.map((r) => (
+                    <li key={r.id} className="space-y-2 py-3 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                        <div className="min-w-0"><p className="truncate font-medium text-navy">{r.email}</p><p className="text-xs text-muted">{formatDateTime(r.created_at, tz)}</p>{refs[r.id] ? <p className="break-all text-xs font-semibold text-brand">{refs[r.id]}</p> : null}</div>
+                        <div className="text-right"><p className="font-semibold text-navy">{r.expected_amount_minor != null ? formatMinorSafe(r.expected_amount_minor, r.currency) : '-'}</p><p className="text-xs text-muted">{planLabel(r.plan)}, {r.months} month{r.months === 1 ? '' : 's'}</p></div>
+                      </div>
+                      <div className="flex gap-2">
+                        <Link href={`${BASE}?focus=${r.id}&act=approve#req-${r.id}`} className="inline-flex min-h-[40px] items-center rounded-lg bg-ok px-4 text-xs font-semibold text-white">Approve</Link>
+                        <Link href={`${BASE}?focus=${r.id}&act=reject#req-${r.id}`} className="inline-flex min-h-[40px] items-center rounded-lg border border-bad/30 bg-bad-bg px-4 text-xs font-semibold text-bad">Reject</Link>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+        </>
+      ) : null}
+
+      <section id="settings" className="card scroll-mt-4" aria-label="Prices and payment settings">
+        <h2 className="text-lg">Prices and payment settings</h2>
+        <p className="mt-1 text-sm text-muted">All new sales are by card through Paystack. Prices are in US dollars.</p>
+        <p className="hint">Subscribers see these on their Billing page. New prices apply to new payments only.</p>
+        <form action={updateConfigAction} className="mt-4 space-y-4">
+          <input type="hidden" name="back" value={here} />
+          {/* The Paystack charge amounts are kept here, unchanged, so saving still works. They are
+              not edited on this page — changing how customers are charged needs a billing change. */}
+          <input type="hidden" name="ngn_pro" defaultValue={minorToInputString(ngn.pro, 'NGN')} />
+          <input type="hidden" name="ngn_premium" defaultValue={minorToInputString(ngn.premium, 'NGN')} />
+          <input type="hidden" name="payment_instructions" defaultValue={cfg?.payment_instructions ?? ''} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="price_pro" className="label">Pro price per month ($)</label>
+              <input id="price_pro" name="price_pro" inputMode="decimal" required defaultValue={cfg ? minorToInputString(cfg.prices.pro, 'USD') : '9.00'} className="input" />
+            </div>
+            <div>
+              <label htmlFor="price_premium" className="label">Premium price per month ($)</label>
+              <input id="price_premium" name="price_premium" inputMode="decimal" required defaultValue={cfg ? minorToInputString(cfg.prices.premium, 'USD') : '24.00'} className="input" />
+            </div>
+          </div>
+          <p className="hint">The prices customers see and pay by card through Paystack, in US dollars. Pro $9 and Premium $24 per month.</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="support_email" className="label">Support email</label>
+              <input id="support_email" name="support_email" type="email" maxLength={254} defaultValue={cfg?.support_email ?? ''} className="input" />
+            </div>
+            <div>
+              <label htmlFor="support_whatsapp" className="label">Support WhatsApp</label>
+              <input id="support_whatsapp" name="support_whatsapp" type="tel" maxLength={30} defaultValue={cfg?.support_whatsapp ?? ''} className="input" />
+              <p className="hint">With country code, for example +234...</p>
+            </div>
+          </div>
+          <SubmitButton pendingText="Saving..." className="w-full sm:w-auto">Save settings</SubmitButton>
+        </form>
       </section>
-      <section className="card" aria-label="Quick actions">
-        <h2 className="text-lg">Quick actions</h2>
-        <div className="mt-3 grid grid-cols-2 gap-3 text-sm font-semibold text-navy">
-          <Link href="#manage" className="flex min-h-[72px] flex-col items-start justify-center gap-1 rounded-xl border border-line p-3 hover:bg-brand-soft"><CreditCard size={20} className="text-brand" aria-hidden="true" /> Manage subscriptions</Link>
-          <Link href="#settings" className="flex min-h-[72px] flex-col items-start justify-center gap-1 rounded-xl border border-line p-3 hover:bg-brand-soft"><Settings size={20} className="text-ok" aria-hidden="true" /> Update settings</Link>
-          <Link href={`${back('pending', userId, range)}#requests`} className="flex min-h-[72px] flex-col items-start justify-center gap-1 rounded-xl border border-line p-3 hover:bg-brand-soft"><Bell size={20} className="text-warn" aria-hidden="true" /> Review requests</Link>
-          <a href={`mailto:${cfg?.support_email?.trim() || SITE.email}`} className="flex min-h-[72px] flex-col items-start justify-center gap-1 rounded-xl border border-line p-3 hover:bg-brand-soft"><Mail size={20} className="text-brand" aria-hidden="true" /> Contact support</a>
+
+      <section id="requests" className="scroll-mt-4 space-y-3" aria-label="Requests">
+        <p className="text-sm text-muted">Requests from before card-only sales are shown for record-keeping. New sales are by card through Paystack only.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="mr-2 text-lg">Requests</h2>
+          {FILTERS.map((f) => (
+            <Link key={f} href={`${back(f, userId, range)}#requests`} aria-current={f === status ? 'page' : undefined}
+              className={`rounded-full px-3 py-1.5 text-sm font-medium capitalize ${f === status ? 'bg-brand text-white' : 'border border-line bg-white text-navy'}`}>{f}</Link>
+          ))}
         </div>
+        {requests.length === 0 ? <p className="card text-sm text-muted">No {status === 'all' ? '' : `${status} `}requests.</p> : null}
+        {requests.map((r) => (
+          <article key={r.id} id={`req-${r.id}`} className="card scroll-mt-4 space-y-3 text-sm">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-semibold text-navy">{r.name || 'Unnamed'} <span className="font-normal text-muted">{r.email}</span></p>
+                <p className="text-navy">{planLabel(r.plan)}, {r.months} month{r.months === 1 ? '' : 's'}{r.expected_amount_minor != null ? `, expected ${formatMinorSafe(r.expected_amount_minor, r.currency)}` : ''}</p>
+              </div>
+              <span className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${BADGE[r.status]}`}>{r.status}</span>
+            </div>
+            <dl className="grid gap-1 text-xs text-muted sm:grid-cols-2">
+              <div className="sm:col-span-2">Payment reference (AgreedLink): <strong className="break-all text-base text-navy">{refs[r.id] ?? 'none (older request)'}</strong></div>
+              <div>Payment transaction ID: <span className="break-all text-ink">{r.payment_reference || 'none given'}</span></div>
+              <div>Sent: {formatDateTime(r.created_at, tz)}</div>
+              {r.reviewed_at ? <div>Decided: {formatDateTime(r.reviewed_at, tz)}</div> : null}
+              {r.customer_notes ? <div className="sm:col-span-2">Subscriber note: <span className="whitespace-pre-wrap text-ink">{r.customer_notes}</span></div> : null}
+              {r.rejection_reason ? <div className="sm:col-span-2">Rejection reason: <span className="text-ink">{r.rejection_reason}</span></div> : null}
+              {r.admin_notes ? <div className="sm:col-span-2">Admin note: <span className="text-ink">{r.admin_notes}</span></div> : null}
+            </dl>
+
+            {r.status === 'pending' ? (
+              <div className="grid gap-3 lg:grid-cols-2">
+                <details className="rounded-xl border border-line p-3" open={focusId === r.id && focusAct === 'approve'}>
+                  <summary className="cursor-pointer font-semibold text-navy">Approve</summary>
+                  <form action={approveRequestAction} className="mt-3 space-y-3">
+                    <input type="hidden" name="back" value={here} />
+                    <input type="hidden" name="request_id" value={r.id} />
+                    <input type="hidden" name="currency" value={r.currency} />
+                    <p className="hint">Confirm you received the payment first, and check it shows the payment reference above. Each payment transaction ID can be used once.</p>
+                    <div><label htmlFor={`ref-${r.id}`} className="label">Payment transaction ID</label><input id={`ref-${r.id}`} name="payment_reference" defaultValue={r.payment_reference} minLength={3} maxLength={120} required className="input" /></div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div><label htmlFor={`amt-${r.id}`} className="label">Amount received ({r.currency})</label><input id={`amt-${r.id}`} name="amount" inputMode="decimal" defaultValue={r.expected_amount_minor != null ? minorToInputString(r.expected_amount_minor, r.currency as CurrencyCode) : ''} className="input" /></div>
+                      <div><label htmlFor={`mo-${r.id}`} className="label">Months</label><input id={`mo-${r.id}`} name="months" type="number" min={1} max={12} defaultValue={r.months} className="input" /></div>
+                    </div>
+                    <div><label htmlFor={`note-${r.id}`} className="label">Admin note (optional)</label><input id={`note-${r.id}`} name="notes" maxLength={1000} className="input" /></div>
+                    <SubmitButton pendingText="Approving..." className="w-full">Approve request</SubmitButton>
+                  </form>
+                </details>
+                <details className="rounded-xl border border-line p-3" open={focusId === r.id && focusAct === 'reject'}>
+                  <summary className="cursor-pointer font-semibold text-bad">Reject</summary>
+                  <form action={rejectRequestAction} className="mt-3 space-y-3">
+                    <input type="hidden" name="back" value={here} />
+                    <input type="hidden" name="request_id" value={r.id} />
+                    <div><label htmlFor={`why-${r.id}`} className="label">Reason (the subscriber will see this)</label><input id={`why-${r.id}`} name="reason" required minLength={3} maxLength={500} className="input" /></div>
+                    <SubmitButton variant="danger" pendingText="Rejecting..." className="w-full">Reject request</SubmitButton>
+                  </form>
+                </details>
+              </div>
+            ) : null}
+            <Link href={`${back(status, r.user_id, range)}#manage`} className="inline-block font-semibold text-brand">Manage this account&apos;s subscription</Link>
+          </article>
+        ))}
+      </section>
+
+      <section id="manage" className="card scroll-mt-4 space-y-4" aria-label="Manage an account subscription">
+        <h2 className="text-lg">Manage an account subscription</h2>
+        <form method="get" action={BASE} className="flex flex-wrap items-end gap-2">
+          {status !== 'pending' ? <input type="hidden" name="status" value={status} /> : null}
+          <div className="min-w-0 flex-1">
+            <label htmlFor="user" className="label">Account ID</label>
+            <input id="user" name="user" defaultValue={userId ?? ''} placeholder="Paste an account ID, or use a request above" className="input" autoComplete="off" />
+            <p className="hint">Subscribers can copy their account ID from the bottom of their Billing page.</p>
+          </div>
+          <button className="btn-secondary">Open</button>
+        </form>
+        {searchParams.user && !userId ? <p role="alert" className="text-sm text-bad">That is not a valid account ID.</p> : null}
+
+        {userId ? (
+          <div className="space-y-4">
+            <p className="break-all text-xs text-muted">Account {userId}</p>
+            {subs.length === 0 ? <p className="text-sm text-muted">No past subscriptions for this account yet.</p> : (
+              <ul className="divide-y divide-line">
+                {subs.map((s) => {
+                  const live = s.status === 'active' && new Date(s.expires_at).getTime() > now;
+                  return (
+                    <li key={s.id} className="space-y-2 py-3 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-semibold text-navy">{planLabel(s.plan)}{s.kind === 'complimentary' ? ' (complimentary)' : ` - ${usd(s.amount_minor)}`}</p>
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${s.status === 'cancelled' ? 'bg-bad-bg text-bad' : live ? 'bg-ok-bg text-ok' : 'bg-slate-100 text-slate-700'}`}>{s.status === 'cancelled' ? 'Cancelled' : live ? 'Active or queued' : 'Ended'}</span>
+                      </div>
+                      <p className="text-xs text-muted">{formatDateTime(s.starts_at, tz)} to {formatDateTime(s.expires_at, tz)}{s.payment_reference ? `. Reference: ${s.payment_reference}` : ''}{s.admin_notes ? `. Note: ${s.admin_notes}` : ''}{s.cancel_reason ? `. Cancelled: ${s.cancel_reason}` : ''}</p>
+                      {live ? (
+                        <details className="rounded-xl border border-line p-3">
+                          <summary className="cursor-pointer font-semibold text-bad">Cancel subscription</summary>
+                          <form action={cancelSubscriptionAction} className="mt-3 space-y-3">
+                            <input type="hidden" name="back" value={here} />
+                            <input type="hidden" name="subscription_id" value={s.id} />
+                            <p className="hint">Cancels the current period and any renewal already queued. The customer returns to Trial (used up) at once. History is kept.</p>
+                            <div><label htmlFor={`cr-${s.id}`} className="label">Reason</label><input id={`cr-${s.id}`} name="reason" required minLength={3} maxLength={500} className="input" /></div>
+                            <SubmitButton variant="danger" pendingText="Cancelling..." className="w-full">Cancel subscription</SubmitButton>
+                          </form>
+                        </details>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            <div className="grid gap-3 lg:grid-cols-2">
+              {subs.length > 0 && subs[0].status === 'active' ? (
+                <details className="rounded-xl border border-line p-3">
+                  <summary className="cursor-pointer font-semibold text-navy">Renew ({planLabel(subs[0].plan)})</summary>
+                  <form action={renewSubscriptionAction} className="mt-3 space-y-3">
+                    <input type="hidden" name="back" value={here} />
+                    <input type="hidden" name="subscription_id" value={subs[0].id} />
+                    <p className="hint">Add paid time after the current period. Needs a new, unused payment reference.</p>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div><label htmlFor="rn-months" className="label">Months</label><input id="rn-months" name="months" type="number" min={1} max={12} defaultValue={1} required className="input" /></div>
+                      <div><label htmlFor="rn-amount" className="label">Amount (USD)</label><input id="rn-amount" name="amount" inputMode="decimal" required defaultValue={cfg ? minorToInputString(cfg.prices[subs[0].plan], 'USD') : ''} className="input" /></div>
+                    </div>
+                    <div><label htmlFor="rn-ref" className="label">Payment reference</label><input id="rn-ref" name="payment_reference" required minLength={3} maxLength={120} className="input" /></div>
+                    <div><label htmlFor="rn-note" className="label">Admin note (optional)</label><input id="rn-note" name="notes" maxLength={1000} className="input" /></div>
+                    <SubmitButton pendingText="Renewing..." className="w-full">Renew subscription</SubmitButton>
+                  </form>
+                </details>
+              ) : null}
+              <details className="rounded-xl border border-line p-3" open={subs.length === 0}>
+                <summary className="cursor-pointer font-semibold text-navy">Grant complimentary access</summary>
+                <form action={grantComplimentaryAction} className="mt-3 space-y-3">
+                  <input type="hidden" name="back" value={here} />
+                  <input type="hidden" name="user_id" value={userId} />
+                  <p className="hint">Complimentary access, labelled complimentary in the history.{hasActive ? ' This account has an active plan, so only the same plan can be added.' : ''}</p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div><label htmlFor="gr-plan" className="label">Plan</label><select id="gr-plan" name="plan" defaultValue="pro" className="input"><option value="pro">Pro</option><option value="premium">Premium</option></select></div>
+                    <div><label htmlFor="gr-months" className="label">Months</label><input id="gr-months" name="months" type="number" min={1} max={12} defaultValue={1} required className="input" /></div>
+                  </div>
+                  <div><label htmlFor="gr-reason" className="label">Reason</label><input id="gr-reason" name="reason" required minLength={3} maxLength={1000} className="input" /></div>
+                  <SubmitButton pendingText="Granting..." className="w-full">Grant access</SubmitButton>
+                </form>
+              </details>
+            </div>
+          </div>
+        ) : null}
       </section>
     </div>
+  );
+}
