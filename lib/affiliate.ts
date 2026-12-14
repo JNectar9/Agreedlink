@@ -16,7 +16,7 @@ export function calcCommission(grossMinor: number, feeMinor: number, monthNo: nu
   return { netMinor, ratePercent, commissionMinor: Math.floor((netMinor * ratePercent) / 100) };
 }
 
-export type PayoutDate = { date: Date; label: string; includes: string };
+export type PayoutDate = { date: Date; label: string; shortLabel: string; includes: string };
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const ordinal = (n: number) => (n % 10 === 1 && n !== 11 ? `${n}st` : n % 10 === 2 && n !== 12 ? `${n}nd` : n % 10 === 3 && n !== 13 ? `${n}rd` : `${n}th`);
@@ -28,7 +28,7 @@ export function nextPayoutDate(now: Date = new Date()): PayoutDate {
   if (now.getUTCDate() > 5) { month += 1; if (month > 11) { month = 0; year += 1; } }
   const prevMonth = month === 0 ? 11 : month - 1;
   const prevYear = month === 0 ? year - 1 : year;
-  return { date: new Date(Date.UTC(year, month, 5)), label: `${ordinal(5)} ${MONTHS[month]}, ${year}`, includes: `${MONTHS[prevMonth]} ${prevYear}` };
+  return { date: new Date(Date.UTC(year, month, 5)), label: `${ordinal(5)} ${MONTHS[month]}, ${year}`, shortLabel: `5 ${MONTHS[month].slice(0, 3)}`, includes: `${MONTHS[prevMonth]} ${prevYear}` };
 }
 
 export function maskCustomer(refNo: number | null | undefined): string {
