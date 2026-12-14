@@ -85,7 +85,7 @@ export default async function AffiliateDashboard({ searchParams }: { searchParam
         <section aria-label="Next payment" className="rounded-2xl border border-green-100 bg-green-50 p-5">
           <div className="flex items-center gap-3">
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-green-100 text-green-700" aria-hidden="true"><Calendar size={24} /></span>
-            <div><h2 className="text-base font-bold text-navy">Next Affiliate Payment</h2><p className="text-2xl font-bold text-navy">{next.label}</p></div>
+            <div><h2 className="text-base font-bold text-navy">Next Affiliate Payment</h2><p className="whitespace-nowrap text-2xl font-bold text-navy">{next.shortLabel}</p></div>
           </div>
           <p className="mt-3 text-sm text-ink">Includes eligible commissions from {next.includes}.</p>
           <p className="mt-2 rounded-lg bg-white/70 p-2 text-sm text-ink">Paid after admin review. Commissions under 7 days old roll over.</p>
