@@ -8,18 +8,22 @@ function groupOf(zone: string): string {
 
 /** Searchable, region-grouped list of every IANA time zone, with device detection and a live clock for the chosen zone. */
 export function TimezoneField({ defaultValue, zones }: { defaultValue: string; zones: string[] }) {
-  const [value, setValue] = useState(defaultValue);
-  const [device, setDevice] = useState('');
+  // The saved value is shown as-is, except UTC: UTC was the old database default, never a
+  // user's choice, so a saved UTC means "never set" — show the device time zone instead,
+  // falling back to Africa/Lagos. A user who truly wants UTC can still pick it from the list.
+  const deviceZone = useMemo(() => {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; }
+  }, []);
+  const effectiveDefault = defaultValue && defaultValue !== 'UTC' ? defaultValue : (deviceZone && zones.includes(deviceZone) ? deviceZone : 'Africa/Lagos');
+  const wasUtcDefault = !defaultValue || defaultValue === 'UTC';
+  const [value, setValue] = useState(effectiveDefault);
   const [now, setNow] = useState('');
   const options: SelectOption[] = useMemo(
     () => zones.map((z) => ({ value: z, label: z.replace(/_/g, ' '), group: groupOf(z), keywords: z.replace(/[/_]/g, ' ') })),
     [zones]
   );
 
-  useEffect(() => {
-    try { setDevice(Intl.DateTimeFormat().resolvedOptions().timeZone); } catch { setDevice(''); }
-  }, []);
-
+  const device = deviceZone;
   useEffect(() => {
     const tick = () => {
       try {
@@ -45,6 +49,7 @@ export function TimezoneField({ defaultValue, zones }: { defaultValue: string; z
         ) : null}
       </div>
       {now ? <p className="hint">Current time in {value.replace(/_/g, ' ')}: {now}</p> : null}
+      {wasUtcDefault ? <p className="hint">Your saved time zone was UTC, so this is showing your device time zone instead. Save settings to keep it.</p> : null}
       <p className="hint">Dates and times across AgreedLink use this zone, including daylight saving changes. Everything is stored in UTC. New accounts start on the time zone of the device they sign up on, or Africa/Lagos if it cannot be detected.</p>
     </div>
   );
