@@ -8,6 +8,7 @@ import { formatMinorSafe } from '@/lib/money';
 import { MAX_FILES_PER_AGREEMENT, parseLimits, toAttachment, type Attachment } from '@/lib/attachments';
 import { fileKind } from '@/lib/attachment-visibility';
 import { randomUUID } from 'node:crypto';
+import { EXTRA_REVISION_NGN_MINOR } from '@/lib/plans';
 import { describeIdentity } from '@/lib/identity';
 import { buildChangeShareMessage } from '@/lib/share-change';
 import { ChangeCalculator } from '@/components/ChangeCalculator';
@@ -24,7 +25,7 @@ import { AgreementTools } from '@/components/AgreementTools';
 import { ShareReview } from '@/components/ShareReview';
 import { ComparisonTable } from '@/components/ComparisonTable';
 import {
-  cancelAgreementAction, completeAgreementAction, proposeChangeAction, regenerateLinkAction, revokeLinkAction, withdrawChangeAction
+  cancelAgreementAction, completeAgreementAction, postProgressUpdateAction, proposeChangeAction, regenerateLinkAction, retryDepositRefundAction, revokeLinkAction, withdrawChangeAction
 } from '../../actions';
 
 export const dynamic = 'force-dynamic';
@@ -32,6 +33,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type EventRow = { id: number; event_type: string; actor_name: string | null; source_label: string; message: string | null; version_number: number | null; created_at: string };
 type MessageRow = { id: string; body: string; author_name: string; created_at: string };
+type DepositRow = { amount_minor: number; currency: string; paid_at: string };
+type RefundRow = { amount_minor: number; currency: string; status: string; error: string | null; processed_at: string | null };
+type ProgressRow = { id: string; body: string; percent: number; created_at: string };
 
 export default async function AgreementPage({ params, searchParams }: { params: { id: string }; searchParams: { error?: string; ok?: string } }) {
   if (!UUID.test(params.id)) notFound();
@@ -40,7 +44,7 @@ export default async function AgreementPage({ params, searchParams }: { params: 
   if (!row) notFound();
   const a = row as AgreementRow;
 
-  const [versionsRes, changesRes, eventsRes, linkRes, approvalsRes, messagesRes, attachmentsRes, limitsRes] = await Promise.all([
+  const [versionsRes, changesRes, eventsRes, linkRes, approvalsRes, messagesRes, attachmentsRes, limitsRes, depositRes, progressRes, refundRes] = await Promise.all([
     supabase.from('agreement_versions').select('version_number, terms, change_request_id').eq('agreement_id', a.id),
     supabase.from('change_requests').select('*').eq('agreement_id', a.id).order('created_at', { ascending: false }),
     supabase.from('agreement_events').select('*').eq('agreement_id', a.id).order('id', { ascending: false }),
@@ -48,7 +52,10 @@ export default async function AgreementPage({ params, searchParams }: { params: 
     supabase.from('version_approvals').select('*').eq('agreement_id', a.id),
     supabase.from('customer_messages').select('*').eq('agreement_id', a.id).order('created_at', { ascending: false }),
     supabase.from('agreement_attachments').select('id, file_name, mime_type, size_bytes, created_at, customer_visible, storage_path').eq('agreement_id', a.id).eq('status', 'ready').order('created_at', { ascending: false }),
-    supabase.rpc('my_attachment_limits')
+    supabase.rpc('my_attachment_limits'),
+    supabase.from('agreement_deposits').select('amount_minor, currency, paid_at').eq('agreement_id', a.id).maybeSingle(),
+    supabase.from('agreement_progress_updates').select('id, body, percent, created_at').eq('agreement_id', a.id).order('created_at', { ascending: false }),
+    supabase.from('agreement_deposit_refunds').select('amount_minor, currency, status, error, processed_at').eq('agreement_id', a.id).maybeSingle()
   ]);
 
   const current = (versionsRes.data ?? []).find((v) => v.version_number === a.current_version)?.terms as Terms | undefined;
@@ -69,13 +76,22 @@ export default async function AgreementPage({ params, searchParams }: { params: 
   const money = (m: number) => formatMinorSafe(m, a.currency);
 
   // Summary strip. Deposit is 50% of the total; balance is the rest, due on delivery.
-  // DEPOSIT STATUS: no deposit payment is recorded in the database, so "Not paid yet" is the honest
-  // default. Do not show a deposit as paid without real payment data.
+  // The paid deposit comes from the agreement_deposits table, written only by the
+  // server after Paystack verifies the payment. "Not paid yet" is shown until then.
+  const deposit = (depositRes.data ?? null) as DepositRow | null;
+  const refund = (refundRes.data ?? null) as RefundRow | null;
   const depositMinor = Math.round(a.current_amount_minor / 2);
-  const balanceMinor = a.current_amount_minor - depositMinor;
-  // Revisions used = approved change requests, capped at what the terms include.
-  const revisionsUsed = Math.min(current.included_revisions, changes.filter((c) => c.status === 'approved').length);
-  const revisionsLeft = current.included_revisions - revisionsUsed;
+  const depositPaidMinor = deposit ? deposit.amount_minor : 0;
+  const balanceMinor = a.current_amount_minor - depositPaidMinor;
+  // Revisions used is the STORED counter (migration 20261112), incremented when a
+  // change is approved — not derived from the change list on this page.
+  const revisionsUsed = a.revisions_used ?? 0;
+  const revisionsLeft = Math.max(0, current.included_revisions - revisionsUsed);
+  const revisionsExtra = Math.max(0, revisionsUsed - current.included_revisions);
+  // Work progress: the latest posted update, or 0% when there are none.
+  const progressUpdates = (progressRes.data ?? []) as ProgressRow[];
+  const progressPercent = progressUpdates.length > 0 ? progressUpdates[0].percent : 0;
+  const canPostProgress = a.status === 'approved' || a.status === 'completed';
 
   // Pictures: same query as the attachments page. Private files are loaded here (owner view) but are
   // never counted as visible to the client.
@@ -109,11 +125,27 @@ export default async function AgreementPage({ params, searchParams }: { params: 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="Agreement summary">
         <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Total</p><p className="mt-1 text-xl font-bold text-navy">{money(a.current_amount_minor)}</p></div>
         <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Delivery</p><p className="mt-1 text-xl font-bold text-navy">{formatPlainDate(a.current_delivery_date)}</p></div>
-        <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Deposit (50%)</p><p className="mt-1 text-xl font-bold text-navy">{money(depositMinor)}</p><p className="text-xs text-muted">Not paid yet</p></div>
+        <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Deposit (50%)</p><p className="mt-1 text-xl font-bold text-navy">{money(depositMinor)}</p><p className="text-xs text-muted">{deposit ? `Paid ${money(deposit.amount_minor)} on ${formatDateTime(deposit.paid_at, tz)}` : 'Not paid yet'}</p></div>
         <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Balance due on delivery</p><p className="mt-1 text-xl font-bold text-navy">{money(balanceMinor)}</p></div>
-        <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Revisions left</p><p className="mt-1 text-xl font-bold text-navy">{revisionsLeft} of {current.included_revisions}</p><p className="text-xs text-muted">{revisionsUsed} used · live count</p></div>
+        <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Revisions left</p><p className="mt-1 text-xl font-bold text-navy">{revisionsLeft} of {current.included_revisions}</p><p className="text-xs text-muted">{revisionsUsed} used · live count{revisionsExtra > 0 ? ` · ${revisionsExtra} extra` : ''}</p></div>
       </section>
       <AgreementTools agreementId={a.id} />
+
+      {refund ? (
+        <section className={`card ${refund.status === 'refunded' ? 'border-ok/40 bg-ok-bg' : refund.status === 'failed' ? 'border-bad/40 bg-bad-bg' : 'border-warn/40 bg-warn-bg'}`} aria-label="Deposit refund">
+          <h2 className="text-lg">Deposit refund</h2>
+          {refund.status === 'refunded' ? (
+            <p className="mt-1 text-sm">{formatMinorSafe(refund.amount_minor, refund.currency)} was refunded to the customer&apos;s card{refund.processed_at ? ` on ${formatDateTime(refund.processed_at, tz)}` : ''}.</p>
+          ) : refund.status === 'failed' ? (
+            <>
+              <p className="mt-1 text-sm">Refund failed — do it manually in Paystack. The customer was told the same thing on their page.</p>
+              <form action={retryDepositRefundAction.bind(null, a.id)} className="mt-3"><SubmitButton variant="secondary">Retry refund</SubmitButton></form>
+            </>
+          ) : (
+            <p className="mt-1 text-sm">{formatMinorSafe(refund.amount_minor, refund.currency)} is being sent back to the customer&apos;s card. Paystack confirms it when it lands.</p>
+          )}
+        </section>
+      ) : null}
 
       <section className="card" aria-labelledby="terms-h">
         <h2 id="terms-h" className="text-lg">Current terms (version {a.current_version})</h2>
@@ -155,29 +187,41 @@ export default async function AgreementPage({ params, searchParams }: { params: 
       <section className="card" aria-labelledby="progress-h">
         <h2 id="progress-h" className="flex items-center gap-2 text-lg"><TrendingUp size={18} aria-hidden="true" /> Work progress</h2>
         <div className="mt-3">
-          <div className="flex items-center justify-between text-sm"><span className="font-medium text-navy">Work progress</span><span className="text-muted">0%</span></div>
-          <div className="mt-1 h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0} aria-label="Work progress">
-            <div className="h-full rounded-full bg-brand" style={{ width: '0%' }} />
+          <div className="flex items-center justify-between text-sm"><span className="font-medium text-navy">Work progress</span><span className="text-muted">{progressPercent}%</span></div>
+          <div className="mt-1 h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent} aria-label="Work progress">
+            <div className="h-full rounded-full bg-brand" style={{ width: `${progressPercent}%` }} />
           </div>
         </div>
-        {/*
-          PROGRESS UPDATES ARE NOT SAVED YET: there is no progress-updates table in the database, so this
-          form is disabled on purpose. Saving needs a database update first — do not wire it to
-          customer_messages (wrong table, would mislabel updates as customer messages).
-        */}
-        <fieldset disabled className="mt-4 space-y-2">
-          <label htmlFor="progress-update" className="label">Update</label>
-          <textarea id="progress-update" className="input" rows={2} placeholder="What has changed since the last update?" />
-          <label htmlFor="progress-percent" className="label">Progress</label>
-          <select id="progress-percent" className="input" defaultValue="25">
-            <option value="25">25% — started</option>
-            <option value="50">50% — halfway</option>
-            <option value="75">75% — almost done</option>
-            <option value="100">100% — delivered</option>
-          </select>
-          <button type="button" disabled className="btn-primary">Post update</button>
-        </fieldset>
-        <p className="mt-2 text-sm text-muted">Progress updates are not saved yet — this needs a database update before clients can see them.</p>
+        {canPostProgress ? (
+          <form action={postProgressUpdateAction.bind(null, a.id)} className="mt-4 space-y-2">
+            <label htmlFor="progress-update" className="label">Update</label>
+            <textarea id="progress-update" name="body" className="input" rows={2} maxLength={2000} required placeholder="What has changed since the last update?" />
+            <label htmlFor="progress-percent" className="label">Progress</label>
+            <select id="progress-percent" name="percent" className="input" defaultValue={String(progressPercent >= 75 ? 100 : progressPercent >= 50 ? 75 : progressPercent >= 25 ? 50 : 25)}>
+              <option value="25">25% — started</option>
+              <option value="50">50% — halfway</option>
+              <option value="75">75% — almost done</option>
+              <option value="100">100% — delivered</option>
+            </select>
+            <SubmitButton>Post update</SubmitButton>
+          </form>
+        ) : (
+          <p className="mt-2 text-sm text-muted">Progress updates open once the agreement is approved.</p>
+        )}
+        {a.customer_id ? (
+          <p className="mt-3 text-sm text-muted">Your customer is notified here and on WhatsApp (if they opted in) when you post an update.</p>
+        ) : null}
+        {progressUpdates.length > 0 ? (
+          <ol className="mt-4 space-y-3 border-l-2 border-line pl-4">
+            {progressUpdates.slice(0, 5).map((u) => (
+              <li key={u.id} className="text-sm">
+                <p className="font-semibold text-navy">{u.percent}%</p>
+                <p className="whitespace-pre-wrap text-muted">{u.body}</p>
+                <p className="text-xs text-muted">{formatDateTime(u.created_at, tz)}</p>
+              </li>
+            ))}
+          </ol>
+        ) : null}
         {events.length > 0 ? (
           <ol className="mt-4 space-y-2 border-l-2 border-line pl-4">
             {events.slice(0, 5).map((e) => (
@@ -227,6 +271,9 @@ export default async function AgreementPage({ params, searchParams }: { params: 
             <div className="mt-3 space-y-4">
               <p className="text-sm"><span className="font-semibold text-navy">{open.status === 'clarification_requested' ? 'Pending: the customer asked a question.' : 'Pending: waiting for the customer.'}</span> {open.description}</p>
               <ComparisonTable rows={compareTerms(current, open.proposed_terms, original)} difference={priceDifference(current, open.proposed_terms)} />
+              {(open.extra_revision_fee_minor ?? 0) > 0 ? (
+                <p className="text-sm text-muted">Includes an extra revision fee of {money(open.extra_revision_fee_minor as number)}, added to the new total. The customer pays it as part of the project total.</p>
+              ) : null}
               {built ? (
                 <ShareButtons idPrefix="change-share" url={built.url} subject={`Change proposed: ${a.project_name}`}
                   defaultMessage={buildChangeShareMessage({ creator: creatorName, project: a.project_name, url: built.url, currency: a.currency, currentMinor: current.amount_minor, newMinor: open.proposed_terms.amount_minor, deltaMinor: open.price_delta_minor, currentDate: current.delivery_date, newDate: open.proposed_terms.delivery_date, description: open.description })} />
@@ -241,7 +288,8 @@ export default async function AgreementPage({ params, searchParams }: { params: 
               <ChangeCalculator action={proposeChangeAction.bind(null, a.id)} idempotencyKey={randomUUID()} currency={a.currency}
                 originalAmountMinor={original.amount_minor} originalDeliveryDate={original.delivery_date}
                 currentAmountMinor={a.current_amount_minor} currentDeliveryDate={a.current_delivery_date} currentRevisions={current.included_revisions}
-                currentDeliverables={current.deliverables} currentExcluded={current.excluded_work} currentVersion={a.current_version} />
+                currentDeliverables={current.deliverables} currentExcluded={current.excluded_work} currentVersion={a.current_version}
+                revisionsUsed={revisionsUsed} extraRevisionFeeMinor={EXTRA_REVISION_NGN_MINOR} />
             </details>
           ) : null}
           <ChangeHistory changes={changes} versionByChange={versionByChange} currency={a.currency} timeZone={tz} />
@@ -259,7 +307,7 @@ export default async function AgreementPage({ params, searchParams }: { params: 
       {['awaiting_approval', 'approved'].includes(a.status) && !open ? (
         <section className="card" aria-labelledby="cancel-h">
           <h2 id="cancel-h" className="text-lg">Cancel this agreement</h2>
-          <p className="mt-1 text-sm text-muted">Cancelling stops the customer link and frees a place under your plan limit. The agreement and its history are kept.</p>
+          <p className="mt-1 text-sm text-muted">Cancelling stops the customer link. For paid plans it frees a place under your plan limit. A trial agreement still counts toward your 3 trial agreements in total. The agreement and its history are kept.</p>
           <details className="mt-3">
             <summary className="btn-danger inline-flex cursor-pointer list-none">Cancel agreement</summary>
             <form action={cancelAgreementAction.bind(null, a.id)} className="mt-3 space-y-2">
