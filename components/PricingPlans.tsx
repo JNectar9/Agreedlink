@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { CheckCircle2 } from 'lucide-react';
 import { PLAN_CONFIG } from '@/lib/plans';
-import { PLAN_ORDER, PLAN_TAGLINE, availableFeatures, includedFeatures, type PlanId } from '@/lib/pricing-display';
+import { PLAN_ORDER, PLAN_TAGLINE, availableFeatures, type PlanId } from '@/lib/pricing-display';
 import { nairaShort } from '@/lib/pricing-format';
 
 type Props = {
@@ -14,16 +14,16 @@ type Props = {
   currentPlan?: PlanId;
 };
 
-/** The three plans, in naira, Paystack card payment only. */
+/** The three plans, in naira, Paystack card payment only — plus a pay-per-agreement card. */
 export function PricingPlans({ mode, prices, limits, currentPlan }: Props) {
   return (
+    <div>
     <div className="grid gap-4 lg:grid-cols-3">
       {PLAN_ORDER.map((id) => {
         const plan = PLAN_CONFIG[id];
         const minor = prices?.[id] ?? plan.ngnMinor;
         const headline = id === 'free' ? '₦0' : nairaShort(minor);
-        const available = availableFeatures(id, limits?.[id]);
-        const soon = includedFeatures(id);
+        const available = [...availableFeatures(id, limits?.[id]), ...(id === 'pro' ? ['Progress updates'] : [])];
         const featured = id === 'pro';
         const isCurrent = currentPlan === id;
         return (
@@ -39,7 +39,7 @@ export function PricingPlans({ mode, prices, limits, currentPlan }: Props) {
             </p>
             <p className="mt-1 text-xs text-muted">{id === 'free' ? '3 trial agreements in total. No card required.' : 'Billed in naira.'}</p>
 
-            <div className="mt-5">
+            <div className="mt-5 flex-1">
               <p className="text-xs font-semibold uppercase tracking-wide text-ok">Available now</p>
               <ul className="mt-2 space-y-2 text-sm">
                 {available.map((text) => (
@@ -50,20 +50,6 @@ export function PricingPlans({ mode, prices, limits, currentPlan }: Props) {
                 ))}
               </ul>
             </div>
-
-            {soon.length > 0 ? (
-              <div className="mt-5 flex-1 rounded-xl bg-page p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-ok">Also included</p>
-                <ul className="mt-2 space-y-2 text-sm text-ink">
-                  {soon.map((text) => (
-                    <li key={text} className="flex items-start gap-2">
-                      <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-ok" aria-hidden="true" />
-                      <span>{text}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : <div className="flex-1" />}
 
             <div className="pt-6">
               {id === 'free' ? (
@@ -79,6 +65,19 @@ export function PricingPlans({ mode, prices, limits, currentPlan }: Props) {
           </article>
         );
       })}
+    </div>
+
+      {/* Pay per agreement — no subscription. The Buy button goes to Billing; checkout is not wired yet. */}
+      <div id="per-agreement" className="mt-4 scroll-mt-16 rounded-2xl border border-line bg-white p-6 shadow-sm">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="text-lg font-bold text-navy">No subscription</h3>
+            <p className="mt-1 text-2xl font-extrabold text-navy">₦2,500 <span className="text-base font-medium text-muted">/ agreement</span></p>
+            <p className="mt-1 text-sm text-muted">Pay only when you need one. Everything included. Credits never expire.</p>
+          </div>
+          <Link href="/dashboard/billing#per-agreement" className="btn-secondary shrink-0 px-6">Buy one agreement</Link>
+        </div>
+      </div>
     </div>
   );
 }
