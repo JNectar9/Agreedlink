@@ -51,7 +51,7 @@ export default async function HomePage() {
 
   // The payment answer follows what is actually switched on, so the page never promises a method that is not live.
   const payAnswer = pricing.paystackEnabled
-    ? 'You can pay by card through Paystack. Pro is $9 per month and Premium is $24 per month. A card payment activates your plan once Paystack confirms it. Sign in and open Billing to choose.'
+    ? 'You can pay by card through Paystack. Pro is ₦14,000 per month and Premium is ₦36,000 per month. A card payment activates your plan once Paystack confirms it. Sign in and open Billing to choose.'
     : 'Online card payment through Paystack is not available yet.';
   const faqItems = FAQ.map((item) => (item.q === 'How do I pay for Pro or Premium?' ? { q: 'How do I pay for Pro or Premium?', a: payAnswer } : item));
 
@@ -151,7 +151,7 @@ export default async function HomePage() {
               </div>
               <p className="mt-1 text-sm text-muted">5 pages · 14 days · 2 revisions included</p>
               <div className="mt-3 flex items-center justify-between gap-2">
-                <p className="text-2xl font-extrabold text-navy">$1,000</p>
+                <p className="text-2xl font-extrabold text-navy">₦450,000</p>
                 <span className="rounded-full bg-brand px-4 py-2 text-xs font-semibold text-white">Approve agreement</span>
               </div>
               <p className="mt-3 text-xs text-muted">Example — sample data for illustration. Approval records the name and time; it does not verify identity.</p>
@@ -165,7 +165,7 @@ export default async function HomePage() {
             <div className="text-center">
               <span aria-hidden="true" className="mx-auto block h-0.5 w-12 bg-brand" />
               <h2 className="mt-3 text-3xl font-extrabold text-navy sm:text-4xl">Simple, Transparent Pricing</h2>
-              <p className="mx-auto mt-2 max-w-xl text-muted">Try 3 agreements free. No card required. Prices in US dollars. Upgrade anytime. No automatic renewal.</p>
+              <p className="mx-auto mt-2 max-w-xl text-muted">Try 3 agreements free. No card required. Prices in naira. Upgrade anytime. No automatic renewal.</p>
             </div>
             <div className="mt-10"><HomePricing pricing={pricing} /></div>
           </div>
@@ -214,7 +214,7 @@ export default async function HomePage() {
             <div className="relative flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
               <div className="max-w-2xl">
                 <h2 className="text-2xl !text-white sm:text-3xl">Start every project with clarity and confidence.</h2>
-                <p className="mt-2 text-blue-100">Try 3 agreements free. No card required. After your 3rd agreement, choose Pro, Premium, or $1.50 per agreement. Your client needs no account to approve it.</p>
+                <p className="mt-2 text-blue-100">Try 3 agreements free. No card required. After your 3rd agreement, choose Pro, Premium, or ₦2,500 per agreement. Your client needs no account to approve it.</p>
               </div>
               <Link href="/signup" className="btn-primary shrink-0 px-6">Start Free Trial <ArrowRight size={16} aria-hidden="true" /></Link>
             </div>
