@@ -43,7 +43,7 @@ export const en = {
     message_required: 'Tell the sender what you would like clarified.',
     invalid_decision: 'That choice is not available.',
     plan_limit: 'You have reached the active agreement limit for your subscription plan. Complete or cancel an agreement to free a place, or view the plans on the Billing page.',
-    free_plan_limit: 'The Free plan allows up to 3 active agreements at one time. Complete or cancel an agreement, or upgrade your subscription plan on the Billing page.',
+    free_plan_limit: 'Your trial allows 3 agreements in total, ever. You have used your 3 trial agreements. Choose Pro, Premium, or pay ₦2,500 per agreement to create more, on the Billing page.',
     change_already_pending: 'A change request is already waiting for the customer. Withdraw it before sending another.',
     invalid_amount: 'The revised total must stay above zero.',
     currency_mismatch: 'The currency of a change must match the agreement.',
