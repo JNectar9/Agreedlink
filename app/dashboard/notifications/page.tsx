@@ -36,7 +36,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   const tags = tagPlanUpdates(notes);
   const unread = notes.filter((n) => !n.read_at).length;
   const types = FILTERS[filterKey].types;
-  const shown = types ? notes.filter((n) => types.includes(String(n.type ?? '').toLowerCase())) : notes;
+  const shown = types ? notes.filter((n) => (types as readonly string[]).includes(String(n.type ?? '').toLowerCase())) : notes;
 
   // WhatsApp delivery for this user's notifications, matched by agreement.
   // The outbox table arrives with the notification migration; until then the query
