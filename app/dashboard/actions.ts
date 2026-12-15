@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { defaultExpiry, encryptToken, generateToken, hashToken } from '@/lib/tokens';
 import { parseAgreementForm } from '@/lib/validation';
 import { parseChangeProposal } from '@/lib/change-request';
+import { processPendingDepositRefund } from '@/lib/deposit-refunds';
 import { isCurrencyCode } from '@/lib/money';
 import { normalizePhone } from '@/lib/auth-validation';
 import { isValidTimeZone } from '@/lib/time';
@@ -80,6 +81,23 @@ export async function proposeChangeAction(agreementId: string, formData: FormDat
   go(agreementPath(agreementId), 'ok', 'Change proposed. It is pending until your customer decides. Share the message below so they can review it.');
 }
 
+/** Posts a work-progress update the client can see on their link and in the portal. */
+export async function postProgressUpdateAction(agreementId: string, formData: FormData) {
+  if (!UUID.test(agreementId)) redirect('/dashboard');
+  const { supabase } = await session();
+  const body = String(formData.get('body') ?? '').trim();
+  const percent = Number(formData.get('percent') ?? '');
+  if (!body || body.length > 2000) go(agreementPath(agreementId), 'error', 'Write an update of up to 2,000 characters.');
+  if (![0, 25, 50, 75, 100].includes(percent)) go(agreementPath(agreementId), 'error', 'Choose a progress of 0, 25, 50, 75 or 100%.');
+  const { error } = await supabase.rpc('post_progress_update', {
+    p_agreement: agreementId,
+    p_body: body,
+    p_percent: percent
+  });
+  if (error) go(agreementPath(agreementId), 'error', copyForDbError(error.message));
+  go(agreementPath(agreementId), 'ok', 'Progress update posted. Your client can see it on their link.');
+}
+
 export async function withdrawChangeAction(agreementId: string, changeId: string) {
   if (!UUID.test(agreementId) || !UUID.test(changeId)) redirect('/dashboard');
   const { supabase } = await session();
@@ -147,6 +165,12 @@ export async function updateSettingsAction(formData: FormData) {
   if (businessPhone.length > 40 || !/^[0-9+()\-\s]*$/.test(businessPhone)) fail('Phone numbers may contain digits, spaces, + ( ) and - only.');
   if (businessWebsite && (!/^https?:\/\/[^\s]+$/i.test(businessWebsite) || businessWebsite.length > 200)) fail('The website must start with http:// or https://.');
   if (businessAddress.length > 300) fail('The address must be 300 characters or fewer.');
+  // WhatsApp notifications (migration 20261116). The number is kept even when
+  // opt-in is switched off — only the opt-in flag and the opt-in time change.
+  const whatsappPhone = normalizePhone(text('whatsapp_phone'));
+  if (whatsappPhone === null) fail('Enter your WhatsApp number with its country code, for example +234...');
+  const whatsappOptIn = formData.get('whatsapp_opt_in') === 'on';
+  if (whatsappOptIn && !whatsappPhone) fail('Add your WhatsApp number before switching WhatsApp updates on.');
 
   const { error } = await supabase
     .from('profiles')
@@ -163,6 +187,17 @@ export async function updateSettingsAction(formData: FormData) {
     })
     .eq('id', user.id);
   if (error) go('/dashboard/settings', 'error', 'Settings could not be saved. Run the latest database migration (0002) and try again.');
+  // WhatsApp preferences are saved separately, so settings still save before
+  // migration 20261116 (which adds the WhatsApp columns) is run.
+  const { error: whatsappError } = await supabase
+    .from('profiles')
+    .update({
+      whatsapp_phone: whatsappPhone ?? '',
+      whatsapp_opt_in: whatsappOptIn,
+      whatsapp_opted_in_at: whatsappOptIn ? new Date().toISOString() : null
+    })
+    .eq('id', user.id);
+  if (whatsappError) go('/dashboard/settings', 'error', 'Settings saved, but WhatsApp preferences could not be saved. Run the latest database migration (20261116) and try again.');
   go('/dashboard/settings', 'ok', 'Settings saved.');
 }
 
@@ -171,7 +206,36 @@ export async function cancelAgreementAction(agreementId: string) {
   const { supabase } = await session();
   const { error } = await supabase.rpc('cancel_agreement', { p_agreement: agreementId });
   if (error) go(agreementPath(agreementId), 'error', copyForDbError(error.message));
-  go(agreementPath(agreementId), 'ok', 'Agreement cancelled. It no longer counts toward your plan limit, and the customer link has stopped working.');
+  // A paid deposit is refunded automatically on cancel, back to the same card.
+  // The database already recorded the request, atomically with the cancel;
+  // this is the server call to Paystack that actually sends it.
+  const outcome = await processPendingDepositRefund(agreementId);
+  if (outcome.status === 'refunded' || outcome.status === 'already_refunded') {
+    go(agreementPath(agreementId), 'ok', 'Agreement cancelled. The deposit was refunded to the client\u2019s card.');
+  }
+  if (outcome.status === 'processing') {
+    go(agreementPath(agreementId), 'ok', 'Agreement cancelled. The deposit refund is on its way back to the client\u2019s card — Paystack confirms it when it lands.');
+  }
+  if (outcome.status === 'failed') {
+    go(agreementPath(agreementId), 'ok', 'Agreement cancelled. Refund failed — do it manually in Paystack. The customer link has stopped working.');
+  }
+  go(agreementPath(agreementId), 'ok', 'Agreement cancelled. It no longer counts toward your paid plan’s active limit. A trial agreement still counts toward your 3 trial agreements in total, and the customer link has stopped working.');
+}
+
+/** Retries a deposit refund Paystack rejected. Only a failed refund can be retried. */
+export async function retryDepositRefundAction(agreementId: string) {
+  if (!UUID.test(agreementId)) redirect('/dashboard');
+  const { supabase } = await session();
+  const { data: reset, error } = await supabase.rpc('reset_deposit_refund', { p_agreement: agreementId });
+  if (error || reset !== true) go(agreementPath(agreementId), 'error', 'That refund cannot be retried. Refund it manually in Paystack.');
+  const outcome = await processPendingDepositRefund(agreementId);
+  if (outcome.status === 'refunded' || outcome.status === 'already_refunded') {
+    go(agreementPath(agreementId), 'ok', 'The deposit was refunded to the client\u2019s card.');
+  }
+  if (outcome.status === 'processing') {
+    go(agreementPath(agreementId), 'ok', 'The deposit refund is on its way back to the client\u2019s card — Paystack confirms it when it lands.');
+  }
+  go(agreementPath(agreementId), 'error', 'Refund failed — do it manually in Paystack.');
 }
 
 /** Called after the browser has uploaded a photo to the private avatars bucket. */
