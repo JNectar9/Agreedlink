@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Calendar, Check, CheckCircle2, FileText, Lock, ShieldCheck, XCircle } from 'lucide-react';
+import { Calendar, Check, CheckCircle2, FileText, Lock, MessageCircle, ShieldCheck, Wallet, XCircle } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { Notice } from '@/components/Notice';
 import { SubmitButton } from '@/components/SubmitButton';
@@ -18,6 +18,7 @@ import { compareTerms, priceDifference, pricingLabel, type Terms } from '@/lib/t
 import { formatMinorSafe } from '@/lib/money';
 import { formatPlainDate } from '@/lib/time';
 import { compactMoney, reviewSubtitle, splitDeliverables } from '@/lib/review-layout';
+import { buildWhatsAppLink, isValidWhatsAppNumber, toWhatsAppDigits, whatsappLink } from '@/lib/site';
 import { errorCopy } from '@/messages/en';
 import { decideAgreementAction, decideChangeAction } from './actions';
 
@@ -125,6 +126,14 @@ export default async function CustomerPage({ params, searchParams }: { params: {
   const money = (m: number) => formatMinorSafe(m, t.currency);
   const doneText = searchParams.done ? DONE[searchParams.done] : undefined;
   const deliverableItems = splitDeliverables(t.deliverables);
+  // Deposit is 50% of the agreed total, in the agreement's own currency. The two halves always add back to the total.
+  const depositMinor = Math.round(t.amount_minor / 2);
+  const balanceMinor = t.amount_minor - depositMinor;
+  // Change requests go to the business on WhatsApp; fall back to the AgreedLink contact number only if the business has no usable phone.
+  const businessPhoneDigits = view.business?.phone ? toWhatsAppDigits(view.business.phone) : '';
+  const changeWhatsAppHref = isValidWhatsAppNumber(businessPhoneDigits)
+    ? buildWhatsAppLink(businessPhoneDigits, `Hi ${view.creator_name ?? 'there'}, about "${t.project_name}": I'd like to request a change.`)
+    : whatsappLink(`Hi, about "${t.project_name}": I'd like to request a change.`);
 
   return (
     <Shell>
@@ -142,6 +151,21 @@ export default async function CustomerPage({ params, searchParams }: { params: {
         <h1 className="text-3xl font-bold">Review your agreement</h1>
         <p className="mt-1 text-muted">{reviewSubtitle(files.length)}</p>
       </div>
+
+      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="How this works">
+        {[
+          { step: 'AGREE', line: 'Review the terms.' },
+          { step: 'VERIFY', line: 'Approve with your name.' },
+          { step: 'WORK', line: 'Pay deposit. Work starts.' },
+          { step: 'PAY', line: 'Balance on delivery.' }
+        ].map((s, i) => (
+          <li key={s.step} className="rounded-2xl border border-line bg-white p-3 shadow-sm">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-navy text-xs font-bold text-white" aria-hidden="true">{i + 1}</span>
+            <p className="mt-2 text-xs font-bold tracking-wide text-navy">{s.step}</p>
+            <p className="text-xs text-muted">{s.line}</p>
+          </li>
+        ))}
+      </ol>
 
       <section className="rounded-2xl border border-line bg-white p-4 shadow-sm" aria-labelledby="project-info-h">
         <h2 id="project-info-h" className="flex items-center gap-2 text-lg font-bold text-navy"><FileText size={20} className="text-brand" aria-hidden="true" /> Project information</h2>
@@ -194,10 +218,24 @@ export default async function CustomerPage({ params, searchParams }: { params: {
           </ul>
         </div>
         {view.approval ? <p className="mt-4 text-sm text-muted">Approved by {view.approval.approved_by_name} on <LocalTime iso={view.approval.approved_at} />. {describeIdentity(view.approval).label}: {describeIdentity(view.approval).detail}</p> : null}
-        {view.business && [view.business.email, view.business.phone, view.business.website, view.business.address].some(Boolean) ? (
-          <p className="mt-3 text-sm text-muted">Contact {view.creator_name}: {[view.business.email, view.business.phone, view.business.website, view.business.address].filter(Boolean).join(' \u00b7 ')}</p>
+        {view.business?.phone ? (
+          <p className="mt-3 text-sm text-muted">Contact {view.creator_name}: <a className="font-medium text-brand" href={`tel:${view.business.phone.replace(/[^+\d]/g, '')}`}>{view.business.phone}</a></p>
         ) : null}
       </section>
+
+      {(pendingAgreement || view.status === 'approved') ? (
+        <section className="rounded-2xl border border-line bg-white p-4 shadow-sm" aria-labelledby="deposit-h">
+          <h2 id="deposit-h" className="flex items-center gap-2 text-lg font-bold text-navy"><Wallet size={20} className="text-brand" aria-hidden="true" /> Pay your deposit</h2>
+          <p className="mt-1 text-sm text-muted">Card · Paystack · 50% of {money(t.amount_minor)} · work starts after payment.</p>
+          <dl className="mt-3 space-y-2 text-sm">
+            <div className="flex justify-between gap-4"><dt className="text-muted">Total</dt><dd className="font-semibold text-navy">{money(t.amount_minor)}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-muted">Deposit due now (50%)</dt><dd className="font-semibold text-navy">{money(depositMinor)}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-muted">Balance on delivery</dt><dd className="font-semibold text-navy">{money(balanceMinor)}</dd></div>
+          </dl>
+          <button type="button" disabled aria-describedby="deposit-note" className="btn-primary mt-4 w-full opacity-60">Pay {money(depositMinor)} deposit</button>
+          <p id="deposit-note" className="mt-2 rounded-xl bg-warn-bg p-3 text-sm text-warn">Deposit payment is not connected yet — paying here does not move money until the deposit checkout is built.</p>
+        </section>
+      ) : null}
 
       <section className="rounded-2xl border border-line bg-white p-4 shadow-sm" aria-labelledby="terms-h">
         <h2 id="terms-h" className="text-lg font-bold text-navy">Terms and details</h2>
@@ -213,7 +251,37 @@ export default async function CustomerPage({ params, searchParams }: { params: {
         </dl>
       </section>
 
+      <section className="rounded-2xl border border-line bg-white p-4 shadow-sm" aria-labelledby="revisions-h">
+        <h2 id="revisions-h" className="text-lg font-bold text-navy">Revisions</h2>
+        <p className="mt-2 text-sm"><span className="font-semibold text-navy">{t.included_revisions} revision{t.included_revisions === 1 ? '' : 's'} included.</span> {pricingLabel(t)}.</p>
+        <p className="mt-1 text-sm text-muted">Revisions used are not counted here yet — this is what the agreement includes.</p>
+        <a href={changeWhatsAppHref} target="_blank" rel="noopener noreferrer" className="btn-secondary mt-3 inline-flex items-center gap-2"><MessageCircle size={16} aria-hidden="true" /> Request change on WhatsApp</a>
+      </section>
+
       <CustomerFiles files={files} />
+
+      <section className="rounded-2xl border border-line bg-white p-4 shadow-sm" aria-labelledby="proof-h">
+        <h2 id="proof-h" className="flex items-center gap-2 text-lg font-bold text-navy"><ShieldCheck size={20} className="text-brand" aria-hidden="true" /> Verified proof</h2>
+        {view.approval ? (
+          <dl className="mt-3 space-y-2 text-sm">
+            <div className="flex justify-between gap-4"><dt className="text-muted">Approved by</dt><dd className="font-semibold text-navy">{view.approval.approved_by_name}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-muted">Date and time</dt><dd className="font-semibold text-navy"><LocalTime iso={view.approval.approved_at} /></dd></div>
+            <div><dt className="text-muted">Identity</dt><dd className="font-semibold text-navy">{describeIdentity(view.approval).label}</dd><dd className="text-muted">{describeIdentity(view.approval).detail}</dd></div>
+          </dl>
+        ) : (
+          <dl className="mt-3 space-y-2 text-sm">
+            <div className="flex justify-between gap-4"><dt className="text-muted">Approved</dt><dd className="font-semibold text-navy">Waiting for approval</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-muted">Date and time saved</dt><dd className="text-muted">—</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-muted">Identity</dt><dd className="text-muted">—</dd></div>
+          </dl>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-line bg-white p-4 shadow-sm" aria-labelledby="progress-h">
+        <h2 id="progress-h" className="text-lg font-bold text-navy">Work progress</h2>
+        <p className="mt-2 text-sm text-muted">Register to follow this work and get every update.</p>
+        <p className="mt-1 text-sm text-muted">Progress updates are not available yet. For now, <Link href="/signup" className="font-semibold text-brand">create a free account</Link> or <Link href="/signin?next=/portal" className="font-semibold text-brand">log in</Link> with the same email the business has for you to keep this agreement in one place.</p>
+      </section>
 
       {pendingAgreement ? (
         <form action={decideAgreementAction.bind(null, token)} className="space-y-4 rounded-2xl border border-brand/20 bg-brand-soft/60 p-4">
