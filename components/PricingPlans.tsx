@@ -2,26 +2,26 @@ import Link from 'next/link';
 import { CheckCircle2 } from 'lucide-react';
 import { PLAN_CONFIG } from '@/lib/plans';
 import { PLAN_ORDER, PLAN_TAGLINE, availableFeatures, includedFeatures, type PlanId } from '@/lib/pricing-display';
-import { usdShort } from '@/lib/subscriptions';
+import { nairaShort } from '@/lib/pricing-format';
 
 type Props = {
   /** 'public' is the marketing page. 'billing' is the signed-in page, where buttons start a card payment. */
   mode: 'public' | 'billing';
-  /** Monthly prices in US cents. Falls back to the official $0 / $9 / $24. */
+  /** Monthly prices in naira minor units (kobo). Falls back to the official ₦0 / ₦14,000 / ₦36,000. */
   prices?: Partial<Record<PlanId, number>>;
   /** Active-agreement limits from the database, when known. */
   limits?: Partial<Record<PlanId, number>>;
   currentPlan?: PlanId;
 };
 
-/** The three plans, in US dollars, Paystack card payment only. */
+/** The three plans, in naira, Paystack card payment only. */
 export function PricingPlans({ mode, prices, limits, currentPlan }: Props) {
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       {PLAN_ORDER.map((id) => {
         const plan = PLAN_CONFIG[id];
-        const cents = prices?.[id] ?? plan.usdPerMonth * 100;
-        const headline = usdShort(cents);
+        const minor = prices?.[id] ?? plan.ngnMinor;
+        const headline = id === 'free' ? '₦0' : nairaShort(minor);
         const available = availableFeatures(id, limits?.[id]);
         const soon = includedFeatures(id);
         const featured = id === 'pro';
@@ -37,7 +37,7 @@ export function PricingPlans({ mode, prices, limits, currentPlan }: Props) {
               {headline}
               <span className="text-base font-medium text-muted">{id === 'free' ? '' : '/month'}</span>
             </p>
-            <p className="mt-1 text-xs text-muted">{id === 'free' ? '3 trial agreements in total. No card required.' : 'Billed in US dollars.'}</p>
+            <p className="mt-1 text-xs text-muted">{id === 'free' ? '3 trial agreements in total. No card required.' : 'Billed in naira.'}</p>
 
             <div className="mt-5">
               <p className="text-xs font-semibold uppercase tracking-wide text-ok">Available now</p>
