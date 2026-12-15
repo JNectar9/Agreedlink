@@ -40,7 +40,7 @@ export async function startPaystackCheckoutAction(formData: FormData) {
   if (!user.email) go('error', 'Your account needs an email address to pay by card.');
 
   const secret = process.env.PAYSTACK_SECRET_KEY;
-  if (!secret) go('error', 'Card payments are not set up yet. Please use bank transfer or contact support.');
+  if (!secret) go('error', 'Card payments are not set up yet. Please contact support.');
 
   const plan = String(formData.get('plan') ?? '');
   if (!isPaidPlan(plan)) go('error', 'Choose Pro or Premium.');
@@ -68,6 +68,59 @@ export async function startPaystackCheckoutAction(formData: FormData) {
   if (!init.ok) {
     await db.rpc('paystack_mark_status', { p_reference: reference, p_status: 'failed' });
     console.error('[paystack-checkout] initialize failed', init.message);
+    go('error', 'We could not start the payment. Please try again in a moment.');
+  }
+  redirect(init.authorizationUrl);
+}
+
+/**
+ * Starts a Paystack card checkout for agreement credits. The browser sends only the
+ * quantity (1-5). The NGN amount is copied from the server-side configuration inside
+ * the database (price_per_agreement_ngn_minor, default ₦2,500 each). Nothing here
+ * grants credits: only a verified payment does (webhook or return page).
+ */
+export async function startPerAgreementCheckoutAction(formData: FormData) {
+  const supabase = createClient();
+  const {
+    data: { user }
+  } = await supabase.auth.getUser();
+  if (!user) redirect('/signin');
+  if (!user.email) go('error', 'Your account needs an email address to pay by card.');
+
+  const secret = process.env.PAYSTACK_SECRET_KEY;
+  if (!secret) go('error', 'Card payments are not set up yet. Please contact support.');
+
+  const qty = Number(formData.get('qty') ?? '1');
+  if (!Number.isInteger(qty) || qty < 1 || qty > 5) go('error', 'Choose between 1 and 5 agreements.');
+
+  const site = returnBase();
+  if (process.env.VERCEL && /localhost|127\.0\.0\.1/.test(site)) {
+    go('error', 'Card payments are not configured correctly yet. Please contact support.');
+  }
+
+  const db = createAdminClient();
+  const reference = newPaystackReference();
+  const { data: created, error } = await db.rpc('paystack_create_transaction', {
+    p_user: user.id,
+    p_plan: 'per_agreement',
+    p_reference: reference,
+    p_quantity: qty
+  });
+  if (error) go('error', checkoutErrorCopy(error));
+  const amountMinor = Number((created as { amount_minor?: number } | null)?.amount_minor);
+  if (!Number.isInteger(amountMinor) || amountMinor <= 0) go('error', 'Something went wrong. Please try again.');
+
+  const init = await initializePaystackTransaction({
+    secret,
+    email: user.email,
+    amountMinor,
+    reference,
+    callbackUrl: `${site}/dashboard/billing/paystack/return`,
+    metadata: { user_id: user.id, plan: 'per_agreement', quantity: String(qty), source: 'agreedlink' }
+  });
+  if (!init.ok) {
+    await db.rpc('paystack_mark_status', { p_reference: reference, p_status: 'failed' });
+    console.error('[paystack-checkout] per-agreement initialize failed', init.message);
     go('error', 'We could not start the payment. Please try again in a moment.');
   }
   redirect(init.authorizationUrl);
