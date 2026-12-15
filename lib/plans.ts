@@ -11,6 +11,14 @@ export type PlanConfig = { id: PlanId; name: string; ngnMinor: number; activeAgr
 
 export const PLAN_ORDER: PlanId[] = ['free', 'pro', 'premium'];
 
+/**
+ * One agreement bought on its own, in minor units (kobo): ₦2,500.
+ * No credits system and no per-agreement checkout exist yet — this is the agreed
+ * price shown on the Billing page and in the admin price preview. The amount is
+ * naira only, the same amount Paystack would charge once checkout is built.
+ */
+export const PER_AGREEMENT_NGN_MINOR = 250000;
+
 export const PLAN_CONFIG: Record<PlanId, PlanConfig> = {
   free: {
     id: 'free',
@@ -64,6 +72,30 @@ export function isPlanId(value: unknown): value is PlanId {
 export function formatNaira(amount: number): string {
   return `₦${amount.toLocaleString('en-NG')}`;
 }
+
+export type ExampleAgreement = {
+  country: string;
+  currency: string;
+  project: string;
+  price: string;
+  deposit: string;
+  revisions: string;
+  change: string;
+  newTotal: string;
+};
+
+/**
+ * Fixed example agreements shown on the homepage. These are sample amounts only — they are
+ * never computed from exchange rates and never converted. Do not add live pricing here.
+ */
+export const EXAMPLE_AGREEMENTS: ExampleAgreement[] = [
+  { country: 'Nigeria', currency: 'NGN', project: 'Website redesign', price: '₦450,000', deposit: '₦225,000', revisions: '2', change: '+₦100,000', newTotal: '₦550,000' },
+  { country: 'USA', currency: 'USD', project: 'Logo + website', price: '$1,000', deposit: '$500', revisions: '2', change: '+$200', newTotal: '$1,200' },
+  { country: 'UK', currency: 'GBP', project: 'Company branding', price: '£2,500', deposit: '£1,250', revisions: '3', change: '+£400', newTotal: '£2,900' },
+  { country: 'Ghana', currency: 'GHS', project: 'Ankara outfit set', price: 'GH₵6,000', deposit: 'GH₵3,000', revisions: '1', change: '+GH₵800', newTotal: 'GH₵6,800' },
+  { country: 'Kenya', currency: 'KES', project: 'Product photography', price: 'KSh 85,000', deposit: 'KSh 42,500', revisions: '2', change: '+KSh 15,000', newTotal: 'KSh 100,000' },
+  { country: 'India', currency: 'INR', project: 'Mobile app design', price: '₹45,000', deposit: '₹22,500', revisions: '2', change: '+₹8,000', newTotal: '₹53,000' }
+];
 
 /**
  * Confirmed subscription prices, in minor units, per currency. Only prices that JNectar has confirmed belong here.
