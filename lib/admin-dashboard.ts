@@ -32,7 +32,7 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 export function parseDashboard(raw: unknown): DashboardStats | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
-  const currency = str(r.currency) || 'USD';
+  const currency = str(r.currency) || 'NGN';
   const trend = (Array.isArray(r.trend) ? r.trend : []).map((t) => {
     const o = (t ?? {}) as Record<string, unknown>;
     return { month: str(o.month), revenueMinor: num(o.revenue_minor) };
@@ -72,7 +72,7 @@ export function monthLabel(iso: string): string {
 
 /**
  * A tidy top for the chart's y axis, in minor units, split into 4 equal steps of 1, 2, 2.5 or 5 times a power of ten.
- * Never below $100 so an empty chart still shows a sensible scale.
+ * Never below ₦100 so an empty chart still shows a sensible scale.
  */
 export function niceTop(maxMinor: number): { top: number; step: number } {
   const raw = Math.max(maxMinor, 10000) / 4;
