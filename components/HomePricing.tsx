@@ -1,8 +1,7 @@
 import Link from 'next/link';
 import { CheckCircle2, CreditCard } from 'lucide-react';
 import { PLAN_CONFIG, PLAN_ORDER, type PlanId } from '@/lib/plans';
-import { type PublicPricing } from '@/lib/pricing-format';
-import { usdShort } from '@/lib/subscriptions';
+import { nairaShort, type PublicPricing } from '@/lib/pricing-format';
 
 const TAGLINE: Record<PlanId, string> = {
   free: 'Try AgreedLink on a real project — 3 agreements free, no card required.',
@@ -28,8 +27,8 @@ const ADDITIONAL_FEATURES = [
 
 /** The three plans plus an honest "how you can pay" strip. Card payment appears only while an admin has Paystack switched on. */
 export function HomePricing({ pricing }: { pricing: PublicPricing }) {
-  const { usdMinor, paystackEnabled } = pricing;
-  const usd = (id: PlanId) => (id === 'free' ? 0 : id === 'pro' ? usdMinor.pro : usdMinor.premium);
+  const { ngnMinor, paystackEnabled } = pricing;
+  const ngn = (id: PlanId) => (id === 'free' ? 0 : id === 'pro' ? ngnMinor.pro : ngnMinor.premium);
 
   return (
     <div>
@@ -55,13 +54,13 @@ export function HomePricing({ pricing }: { pricing: PublicPricing }) {
               <p className="mt-1 text-xs font-semibold text-brand">{BEST_FOR[id]}</p>
 
               <p className="mt-4 text-4xl font-extrabold text-navy">
-                {id === 'free' ? '$0' : usdShort(usd(id))}
+                {id === 'free' ? '₦0' : nairaShort(ngn(id))}
                 <span className="text-base font-medium text-muted">{id === 'free' ? '' : ' /month'}</span>
               </p>
               <p className="mt-1 min-h-[2.5rem] text-xs text-muted">
                 {id === 'free'
                   ? '3 trial agreements in total. No card required.'
-                  : `Billed in US dollars.`}
+                  : `Billed in naira.`}
               </p>
 
               <ul className="mt-4 space-y-2.5 text-sm text-ink">
@@ -90,7 +89,7 @@ export function HomePricing({ pricing }: { pricing: PublicPricing }) {
         })}
       </div>
 
-      <p className="mt-6 text-center text-xs text-muted">No automatic renewal. One payment adds one month. After your 3 trial agreements, choose Pro $9/month, Premium $24/month, or $1.50 per agreement. When a paid plan ends, your trial does not restart — choose a paid option to create more agreements.</p>
+      <p className="mt-6 text-center text-xs text-muted">No automatic renewal. One payment adds one month. After your 3 trial agreements, choose Pro ₦14,000/month, Premium ₦36,000/month, or ₦2,500 per agreement. When a paid plan ends, your trial does not restart — choose a paid option to create more agreements.</p>
 
       {/* Additional features included with AgreedLink. */}
       <div className="mt-8 rounded-2xl border border-line bg-white p-6 shadow-sm">
@@ -113,7 +112,7 @@ export function HomePricing({ pricing }: { pricing: PublicPricing }) {
             <p className="mt-2 text-sm text-ink">
               Pay by debit or credit card on Paystack&apos;s secure page, including international Visa and Mastercard where your card issuer allows. Your plan activates once Paystack confirms the payment.
             </p>
-            <p className="mt-2 text-xs text-muted">Card checkout is in US dollars: Pro is $9 and Premium is $24 per month.</p>
+            <p className="mt-2 text-xs text-muted">Card checkout is in naira: Pro is ₦14,000 and Premium is ₦36,000 per month. International cards pay the same naira amount; your bank converts it.</p>
           </div>
         ) : null}
       </div>
