@@ -145,6 +145,7 @@ export default async function AffiliateDashboard({ searchParams }: { searchParam
             <li>They pay for a plan — Pro, Premium or per agreement.</li>
             <li>You earn in naira. Tracked here. Paid to your bank.</li>
           </ol>
+          <p className="mt-3 text-sm text-ink">You get a notification here when someone clicks your link, signs up, or pays with it.</p>
           <Link href="/affiliate/help" className="mt-4 inline-flex min-h-[44px] items-center rounded-xl bg-brand px-4 text-sm font-semibold text-white">View Full Guide</Link>
         </section>
       </div>
