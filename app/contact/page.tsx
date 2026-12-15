@@ -1,4 +1,4 @@
-import { Clock, Globe, Mail, MapPin, MessageCircle } from 'lucide-react';
+import { Clock, MapPin, MessageCircle } from 'lucide-react';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { Notice } from '@/components/Notice';
@@ -19,15 +19,13 @@ export default function ContactPage({ searchParams }: { searchParams: { error?: 
       <main className="mx-auto grid max-w-5xl gap-8 px-4 py-12 lg:grid-cols-2">
         <div>
           <h1 className="text-3xl">Contact {SITE.company}</h1>
-          <p className="mt-3 text-muted">Questions about {SITE.product}? Send us a message or use any of the details below.</p>
+          <p className="mt-3 text-muted">Questions about {SITE.product}? Message us on WhatsApp, or send the form below.</p>
           <div className="mt-6 space-y-3">
-            <a className={item} href={`mailto:${SITE.email}`}><span className={icon}><Mail size={20} aria-hidden="true" /></span><span className="min-w-0"><span className="block font-semibold text-navy">Email</span><span className="block break-words text-sm text-muted">{SITE.email}</span></span></a>
             <div className={item}>
               <span className={icon}><MessageCircle size={20} aria-hidden="true" /></span>
               <span className="min-w-0"><span className="block font-semibold text-navy">WhatsApp / Call</span><span className="block text-sm text-muted">{SITE.phone}</span>
                 <span className="mt-2 flex flex-wrap gap-2">{whatsappAvailable ? <a className="btn-secondary !min-h-[40px] !px-3 !py-1 text-xs" href={whatsappLink()} target="_blank" rel="noopener noreferrer">Open WhatsApp</a> : null}<a className="btn-secondary !min-h-[40px] !px-3 !py-1 text-xs" href={`tel:${SITE.phone}`}>Call</a></span></span>
             </div>
-            <a className={item} href={SITE.website} target="_blank" rel="noopener noreferrer"><span className={icon}><Globe size={20} aria-hidden="true" /></span><span className="min-w-0"><span className="block font-semibold text-navy">Website</span><span className="block break-words text-sm text-muted">{SITE.website.replace(/^https?:\/\//, '')}</span></span></a>
             {SITE.address ? <div className={item}><span className={icon}><MapPin size={20} aria-hidden="true" /></span><span><span className="block font-semibold text-navy">Address</span><span className="text-sm text-muted">{SITE.address}</span></span></div> : null}
             {socials.length > 0 ? (
               <p className="flex flex-wrap gap-3 pt-1 text-sm">
@@ -41,7 +39,7 @@ export default function ContactPage({ searchParams }: { searchParams: { error?: 
         <div className="card h-fit">
           <h2 className="text-xl">Send a message</h2>
           {searchParams.sent ? (
-            <div className="mt-4"><Notice ok="Thank you. Your message was received and saved. We will reply by email or WhatsApp." /></div>
+            <div className="mt-4"><Notice ok="Thank you. Your message was received and saved. We will reply on WhatsApp." /></div>
           ) : (
             <form action={sendContactAction} className="mt-4 space-y-4">
               <Notice error={searchParams.error} />
