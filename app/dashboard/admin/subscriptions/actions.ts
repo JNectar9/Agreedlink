@@ -94,7 +94,10 @@ export async function renewSubscriptionAction(formData: FormData) {
     p_months: months,
     p_payment_reference: reference,
     p_amount_minor: amount,
-    p_notes: text(formData, 'notes').slice(0, 1000) || null
+    p_notes: text(formData, 'notes').slice(0, 1000) || null,
+    // The amount above was typed in naira, so the renewal is recorded in naira —
+    // even when the subscription being renewed was originally recorded in dollars.
+    p_currency: 'NGN'
   });
   if (error) go(back, 'error', subscriptionErrorCopy(error));
   go(back, 'ok', 'Subscription renewed. The new period follows the current one.');
@@ -135,6 +138,12 @@ export async function updateConfigAction(formData: FormData) {
   const ngnPro = parseNairaToMinor(text(formData, 'ngn_pro'));
   const ngnPremium = parseNairaToMinor(text(formData, 'ngn_premium'));
   if (ngnPro === null || ngnPremium === null) go(back, 'error', 'Enter both naira prices, above zero, with at most 2 decimals.');
+  const ngnPerAgreement = parseNairaToMinor(text(formData, 'ngn_per_agreement'));
+  if (ngnPerAgreement === null) go(back, 'error', 'Enter the per-agreement price in naira, above zero, with at most 2 decimals.');
+  const ngnExtraRevision = parseNairaToMinor(text(formData, 'ngn_extra_revision'));
+  if (ngnExtraRevision === null) go(back, 'error', 'Enter the extra-revision fee in naira, above zero, with at most 2 decimals.');
+  const trialRaw = Number(text(formData, 'trial_agreements'));
+  if (!Number.isInteger(trialRaw) || trialRaw < 0 || trialRaw > 100) go(back, 'error', 'Enter the trial agreements as a whole number from 0 to 100.');
   const instructions = String(formData.get('payment_instructions') ?? '').trim();
   if (instructions.length > 2000) go(back, 'error', 'Payment instructions must be 2,000 characters or fewer.');
   const email = text(formData, 'support_email');
@@ -144,7 +153,10 @@ export async function updateConfigAction(formData: FormData) {
   const { error: ngnError } = await supabase.rpc('admin_update_paystack_config', {
     p_enabled: null,
     p_price_pro_ngn_minor: ngnPro,
-    p_price_premium_ngn_minor: ngnPremium
+    p_price_premium_ngn_minor: ngnPremium,
+    p_price_per_agreement_ngn_minor: ngnPerAgreement,
+    p_trial_agreements: trialRaw,
+    p_price_extra_revision_ngn_minor: ngnExtraRevision
   });
   if (ngnError) go(back, 'error', subscriptionErrorCopy(ngnError));
   // Support details are saved through the same config call as before; the old USD prices
@@ -158,4 +170,22 @@ export async function updateConfigAction(formData: FormData) {
   });
   if (error) go(back, 'error', subscriptionErrorCopy(error));
   go(back, 'ok', 'Settings saved. New prices apply to new payments; requests already sent keep the price they were created with.');
+}
+
+/** WhatsApp notifications switch (migration 20261116). The access token is never
+ * entered here — it lives in Vercel env vars (WHATSAPP_ACCESS_TOKEN) only. */
+export async function updateWhatsAppConfigAction(formData: FormData) {
+  const supabase = await adminSession();
+  const back = backPath(formData);
+  const enabled = formData.get('whatsapp_enabled') === 'on';
+  const phoneNumberId = text(formData, 'whatsapp_phone_number_id');
+  if (phoneNumberId && (phoneNumberId.length > 100 || !/^[0-9]+$/.test(phoneNumberId))) {
+    go(back, 'error', 'Enter the WhatsApp Business phone number ID (digits only) or leave it empty.');
+  }
+  const { error } = await supabase.rpc('admin_update_whatsapp_config', {
+    p_enabled: enabled,
+    p_phone_number_id: phoneNumberId || null
+  });
+  if (error) go(back, 'error', subscriptionErrorCopy(error));
+  go(back, 'ok', enabled ? 'WhatsApp notifications switched on. Messages are sent only to users who opted in.' : 'WhatsApp notifications switched off. Queued messages stay pending until you switch this back on.');
 }
