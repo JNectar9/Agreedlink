@@ -15,7 +15,6 @@ export function TimezoneField({ defaultValue, zones }: { defaultValue: string; z
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; }
   }, []);
   const effectiveDefault = defaultValue && defaultValue !== 'UTC' ? defaultValue : (deviceZone && zones.includes(deviceZone) ? deviceZone : 'Africa/Lagos');
-  const wasUtcDefault = !defaultValue || defaultValue === 'UTC';
   const [value, setValue] = useState(effectiveDefault);
   const [now, setNow] = useState('');
   const options: SelectOption[] = useMemo(
@@ -49,8 +48,7 @@ export function TimezoneField({ defaultValue, zones }: { defaultValue: string; z
         ) : null}
       </div>
       {now ? <p className="hint">Current time in {value.replace(/_/g, ' ')}: {now}</p> : null}
-      {wasUtcDefault ? <p className="hint">Your saved time zone was UTC, so this is showing your device time zone instead. Save settings to keep it.</p> : null}
-      <p className="hint">Dates and times across AgreedLink use this zone, including daylight saving changes. Everything is stored in UTC. New accounts start on the time zone of the device they sign up on, or Africa/Lagos if it cannot be detected.</p>
+      <p className="hint">Dates and times across AgreedLink use this zone, including daylight saving changes. Everything is stored in UTC.</p>
     </div>
   );
 }
