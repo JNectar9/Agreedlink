@@ -1,11 +1,12 @@
 import Link from 'next/link';
-import { ArrowRight, CheckCircle2, Clock, FileCheck2, GitCompare, History, Link2, ListChecks, MessageCircle, Play, RefreshCw, Share2, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock, GitCompare, History, Link2, ListChecks, MessageCircle, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { HeroPreview } from '@/components/HeroPreview';
 import { HomePricing } from '@/components/HomePricing';
 import { Faq } from '@/components/Faq';
 import { FAQ } from '@/lib/faq';
+import { EXAMPLE_AGREEMENTS } from '@/lib/plans';
 import { loadPublicPricing } from '@/lib/public-pricing';
 
 export const dynamic = 'force-dynamic';
@@ -17,10 +18,18 @@ const highlights = [
   { title: 'Track Everything', body: 'Every version and decision stays in one complete history.', Icon: History }
 ];
 
-const steps = [
-  { title: 'Create Agreement', body: 'Add the scope, price, deadline and revision limit.', Icon: FileCheck2, tone: 'bg-brand-soft text-brand' },
-  { title: 'Share with Client', body: 'Send a private link by WhatsApp or email. No account needed for your client.', Icon: Share2, tone: 'bg-brand-soft text-brand' },
-  { title: 'Get Approval', body: 'Your client approves, asks a question or declines. The decision is recorded with a timestamp.', Icon: CheckCircle2, tone: 'bg-ok-bg text-ok' }
+const flow = [
+  { title: 'AGREE', body: 'Price, work, date — one link.' },
+  { title: 'VERIFY', body: 'Client approves. Proof saved.' },
+  { title: 'WORK', body: 'Deposit paid. Updates shared.' },
+  { title: 'PAY', body: 'Changes priced. Balance paid.' }
+];
+
+const builtIn = [
+  { title: 'Deposit in one link', body: 'Approve and pay the deposit together.' },
+  { title: 'Live revision count', body: 'Both sides see revisions left.' },
+  { title: 'WhatsApp changes', body: 'Request changes where you chat.' },
+  { title: 'Verified proof', body: 'Time, code and record — saved.' }
 ];
 
 const clientSteps = [
@@ -72,17 +81,13 @@ export default async function HomePage() {
                 <span className="block text-brand">&ldquo;I never said that.&rdquo;</span>
               </h1>
               <p className="mt-5 max-w-lg text-base text-muted sm:text-lg">
-                Send one link. Get client approval in writing — with a name and timestamp. Keep a clear, locked history of what was agreed and what changed.
+                Agree the work. Get the deposit. Prove every change — in one link.
               </p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-                <Link href="/signup" className="btn-primary px-6">Start Free Trial <ArrowRight size={16} aria-hidden="true" /></Link>
-                <Link href="#how-it-works" className="btn-secondary px-6"><Play size={14} className="text-brand" aria-hidden="true" /> See How It Works</Link>
+                <Link href="/signup" className="btn-primary px-6">Try 3 agreements free <ArrowRight size={16} aria-hidden="true" /></Link>
+                <Link href="#examples" className="btn-secondary px-6">See a client page</Link>
               </div>
-              <ul className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-muted">
-                <li className="flex items-center gap-1.5"><CheckCircle2 size={15} className="text-brand" aria-hidden="true" /> No card required</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 size={15} className="text-brand" aria-hidden="true" /> Client needs no account</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 size={15} className="text-brand" aria-hidden="true" /> No automatic renewal</li>
-              </ul>
+              <p className="mt-5 flex items-center gap-1.5 text-xs font-medium text-muted"><CheckCircle2 size={15} className="text-brand" aria-hidden="true" /> No card required</p>
             </div>
             <div className="animate-fade-up [animation-delay:150ms]"><HeroPreview /></div>
           </div>
@@ -101,30 +106,21 @@ export default async function HomePage() {
           </ul>
         </section>
 
-        {/* How it works */}
+        {/* How it works — AGREE → VERIFY → WORK → PAY */}
         <section id="how-it-works" className="mx-auto max-w-6xl scroll-mt-16 px-4 py-14 sm:py-16">
-          <div className="grid gap-8 lg:grid-cols-[0.8fr_1.4fr] lg:items-center">
-            <div>
-              <span aria-hidden="true" className="block h-0.5 w-12 bg-brand" />
-              <p className="mt-3 text-sm font-semibold text-navy">How AgreedLink Works</p>
-              <h2 className="mt-1 text-3xl font-extrabold text-navy sm:text-4xl">Get started in 3 simple steps</h2>
-              <p className="mt-3 text-muted">Create an agreement, share it with your client, and get approval in writing. It&apos;s that easy.</p>
-              <Link href="/signup" className="btn-primary mt-6 px-6">Start Free Trial <ArrowRight size={16} aria-hidden="true" /></Link>
-            </div>
-            <ol className="grid items-stretch gap-6 md:grid-cols-[1fr_auto_1fr_auto_1fr]">
-              {steps.map(({ title, body, Icon, tone }, i) => (
-                <li key={title} className="contents">
-                  <div className="relative rounded-2xl border border-line bg-white p-5 pt-8 text-center shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg">
-                    <span className="absolute -top-3 left-1/2 flex h-7 w-7 -translate-x-1/2 items-center justify-center rounded-full bg-brand text-xs font-bold text-white" aria-hidden="true">{i + 1}</span>
-                    <span className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl ${tone}`} aria-hidden="true"><Icon size={26} /></span>
-                    <h3 className="mt-3 text-base font-bold text-navy">{title}</h3>
-                    <p className="mt-1 text-sm text-muted">{body}</p>
-                  </div>
-                  {i < steps.length - 1 ? <ArrowRight className="hidden self-center text-brand md:block" size={20} aria-hidden="true" /> : null}
-                </li>
-              ))}
-            </ol>
+          <div className="text-center">
+            <span aria-hidden="true" className="mx-auto block h-0.5 w-12 bg-brand" />
+            <h2 className="mt-3 text-3xl font-extrabold text-navy sm:text-4xl">One link, start to finish</h2>
           </div>
+          <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {flow.map(({ title, body }, i) => (
+              <li key={title} className="relative rounded-2xl border border-line bg-white p-5 text-center shadow-sm">
+                <span className="absolute -top-3 left-1/2 flex h-7 w-7 -translate-x-1/2 items-center justify-center rounded-full bg-brand text-xs font-bold text-white" aria-hidden="true">{i + 1}</span>
+                <p className="mt-2 text-sm font-extrabold tracking-wide text-brand">{title}</p>
+                <p className="mt-1 text-sm text-muted">{body}</p>
+              </li>
+            ))}
+          </ol>
         </section>
 
         {/* What your client sees */}
@@ -133,7 +129,7 @@ export default async function HomePage() {
             <span aria-hidden="true" className="block h-0.5 w-12 bg-brand" />
             <p className="mt-3 text-sm font-semibold text-navy">For your client</p>
             <h2 className="mt-1 max-w-xl text-3xl font-extrabold text-navy sm:text-4xl">For your client, it&apos;s just one link</h2>
-            <p className="mt-3 max-w-2xl text-muted">No signup, no confusing dashboard. Your client opens the link, sees exactly what you agreed, and decides.</p>
+            <p className="mt-3 max-w-2xl text-muted">No signup. Your client opens the link, reviews it, and decides.</p>
             <div className="mt-8 grid gap-4 md:grid-cols-3">
               {clientSteps.map((s, i) => (
                 <div key={s.title} className="card">
@@ -159,6 +155,32 @@ export default async function HomePage() {
           </div>
         </section>
 
+        {/* Examples — fixed sample amounts, never converted */}
+        <section id="examples" className="mx-auto max-w-6xl scroll-mt-16 px-4 py-14 sm:py-16">
+          <span aria-hidden="true" className="block h-0.5 w-12 bg-brand" />
+          <p className="mt-3 text-sm font-semibold text-navy">Examples</p>
+          <h2 className="mt-1 text-3xl font-extrabold text-navy sm:text-4xl">Agreements in any currency</h2>
+          <p className="mt-3 max-w-2xl text-muted">Same link, your country, your price.</p>
+          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {EXAMPLE_AGREEMENTS.map((ex) => (
+              <li key={ex.country} className="card !p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-base font-bold text-navy">{ex.project}</p>
+                  <span className="shrink-0 rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-navy">{ex.country} · {ex.currency}</span>
+                </div>
+                <p className="mt-3 text-2xl font-extrabold text-navy">{ex.price}</p>
+                <ul className="mt-3 space-y-1.5 text-sm text-muted">
+                  <li className="flex items-center gap-1.5"><CheckCircle2 size={15} className="shrink-0 text-brand" aria-hidden="true" /> Approved</li>
+                  <li className="flex items-center gap-1.5"><CheckCircle2 size={15} className="shrink-0 text-brand" aria-hidden="true" /> 50% deposit paid: {ex.deposit}</li>
+                  <li className="flex items-center gap-1.5"><CheckCircle2 size={15} className="shrink-0 text-brand" aria-hidden="true" /> {ex.revisions} revision{ex.revisions === '1' ? '' : 's'} included</li>
+                  <li className="flex items-center gap-1.5"><CheckCircle2 size={15} className="shrink-0 text-brand" aria-hidden="true" /> Agreed change {ex.change} → {ex.newTotal}</li>
+                </ul>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 text-xs text-muted">Examples — sample data for illustration only. Amounts are fixed examples, not converted prices.</p>
+        </section>
+
         {/* Pricing */}
         <section id="pricing" className="scroll-mt-16 bg-white py-14 sm:py-16">
           <div className="mx-auto max-w-6xl px-4">
@@ -176,7 +198,7 @@ export default async function HomePage() {
           <span aria-hidden="true" className="block h-0.5 w-12 bg-brand" />
           <p className="mt-3 text-sm font-semibold text-navy">Features</p>
           <h2 className="mt-1 text-2xl sm:text-3xl">Everything you need to prove what was agreed</h2>
-          <p className="mt-3 max-w-2xl text-muted">Everything you need to agree the work, track changes, and keep a clear record of what was approved.</p>
+          <p className="mt-3 max-w-2xl text-muted">Agree the work, track changes, keep the record.</p>
           <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {features.map(({ title, body, Icon }) => (
               <li key={title} className="card !p-5 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg">
@@ -186,14 +208,21 @@ export default async function HomePage() {
               </li>
             ))}
           </ul>
-          <p className="mt-4 text-sm text-muted">Also included: customer invitations by email, advanced templates and team workspaces.</p>
+          <div className="mt-8 rounded-2xl border border-line bg-white p-6 shadow-sm">
+            <h3 className="text-base font-bold text-navy">Built in, every plan</h3>
+            <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {builtIn.map((f) => (
+                <li key={f.title} className="text-sm text-muted"><span className="font-semibold text-navy">{f.title}</span> — {f.body}</li>
+              ))}
+            </ul>
+          </div>
         </section>
 
         {/* Why */}
         <section className="bg-white py-14 sm:py-16">
           <div className="mx-auto max-w-6xl px-4">
             <h2 className="max-w-xl text-2xl sm:text-3xl">Small misunderstandings can become expensive.</h2>
-            <p className="mt-3 max-w-2xl text-muted">A clear record can reduce confusion about scope, revisions, price, and dates. It cannot remove every disagreement, but it gives both sides the same facts.</p>
+            <p className="mt-3 max-w-2xl text-muted">A clear record gives both sides the same facts about scope, revisions, price, and dates.</p>
             <div className="mt-8 grid gap-4 md:grid-cols-3">
               {problems.map((p) => (<div key={p.title} className="card"><h3 className="text-lg">{p.title}</h3><p className="mt-2 text-sm text-muted">{p.body}</p></div>))}
             </div>
@@ -216,7 +245,7 @@ export default async function HomePage() {
                 <h2 className="text-2xl !text-white sm:text-3xl">Start every project with clarity and confidence.</h2>
                 <p className="mt-2 text-blue-100">Try 3 agreements free. No card required. After your 3rd agreement, choose Pro, Premium, or ₦2,500 per agreement. Your client needs no account to approve it.</p>
               </div>
-              <Link href="/signup" className="btn-primary shrink-0 px-6">Start Free Trial <ArrowRight size={16} aria-hidden="true" /></Link>
+              <Link href="/signup" className="btn-primary shrink-0 px-6">Try 3 agreements free <ArrowRight size={16} aria-hidden="true" /></Link>
             </div>
           </div>
         </section>
