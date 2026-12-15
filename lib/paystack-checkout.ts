@@ -2,12 +2,24 @@
 import { randomBytes } from 'node:crypto';
 import { formatMinor } from './money';
 
-export type PaystackConfigExtras = { paystack_enabled?: boolean; ngn_prices?: { pro: number; premium: number } };
+export type PaystackConfigExtras = {
+  paystack_enabled?: boolean;
+  ngn_prices?: { pro: number; premium: number };
+  /** One agreement bought on its own, in kobo, from subscription_config (default ₦2,500). */
+  per_agreement_ngn?: number;
+  /** Free trial agreements, total ever, from subscription_config (default 3). */
+  trial_agreements?: number;
+  /** Fee for one revision beyond the included count, in kobo, from subscription_config (default ₦5,000). */
+  extra_revision_ngn?: number;
+};
 
 export type PaystackBillingExtras = {
   paystack?: { plan: 'pro' | 'premium'; current_period_end: string | null } | null;
-  paystack_payments?: { plan: 'pro' | 'premium'; amount_minor: number; currency: string; paid_at: string; period_start: string; period_end: string }[];
+  paystack_payments?: { plan: 'pro' | 'premium' | 'per_agreement' | 'deposit'; amount_minor: number; currency: string; paid_at: string; period_start: string; period_end: string }[];
 };
+
+/** Agreement credits for the signed-in user, from my_agreement_credits(). Credits never expire. */
+export type AgreementCredits = { balance: number; granted: number; spent: number };
 
 /** A new, hard-to-guess transaction reference, for example agl_3f9a... (28 characters). */
 export function newPaystackReference(): string {
@@ -31,10 +43,15 @@ export function formatNgn(minor: number): string {
 }
 
 const CHECKOUT_ERRORS: Record<string, string> = {
-  paystack_disabled: 'Card payments are not available right now. Please use bank transfer or contact support.',
-  manual_subscription_active: 'You already have an active plan paid by bank transfer. Card payment opens when it ends.',
+  paystack_disabled: 'Card payments are not available right now. Please contact support.',
+  manual_subscription_active: 'You already have an active plan. Card payment opens when it ends.',
   active_subscription_exists: 'You already have an active plan on a different tier paid by card. Wait until it ends to switch plans, or contact support.',
   invalid_plan: 'Choose Pro or Premium.',
+  invalid_quantity: 'Choose between 1 and 5 agreements.',
+  agreement_not_found: 'We could not find that agreement.',
+  deposit_already_paid: 'The deposit for this agreement has already been paid.',
+  deposit_pending: 'There is already a deposit payment in progress for this agreement. Please wait for it to finish.',
+  invalid_state: 'That payment is not available for this agreement right now.',
   not_found: 'We could not find your account. Please sign in again.'
 };
 
