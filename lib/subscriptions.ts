@@ -13,6 +13,15 @@ export type PublicConfig = {
   support_email: string;
   support_whatsapp: string;
   automatic_payments_enabled: boolean;
+  /** One agreement bought on its own, in kobo (default ₦2,500). Set in Admin → Update prices. */
+  per_agreement_ngn?: number;
+  /** Free trial agreements, total ever (default 3). Set in Admin → Update prices. */
+  trial_agreements?: number;
+  /** Fee for one revision beyond the included count, in kobo (default ₦5,000). Set in Admin → Update prices. */
+  extra_revision_ngn?: number;
+  /** WhatsApp notifications switch + sender phone number id (migration 20261116). Set in Admin → WhatsApp notifications. */
+  whatsapp_enabled?: boolean;
+  whatsapp_phone_number_id?: string;
 };
 
 export type MySubscription = {
@@ -109,6 +118,10 @@ const DB_ERRORS: Record<string, string> = {
   payment_reference_already_used: 'That bank transaction ID has already been used for another subscription.',
   reference_generation_failed: 'Could not create your payment reference. Please try again.',
   invalid_amount: 'Enter an amount above zero.',
+  invalid_currency: 'Enter a valid 3-letter currency code, for example NGN.',
+  invalid_quantity: 'Choose between 1 and 5 agreements.',
+  deposit_already_paid: 'The deposit for this agreement has already been paid.',
+  deposit_pending: 'There is already a deposit payment in progress for this agreement.',
   invalid_months: 'Choose between 1 and 12 months.',
   invalid_plan: 'Choose Pro or Premium.',
   reason_required: 'Enter a reason of at least 3 characters.',
