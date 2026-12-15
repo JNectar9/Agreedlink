@@ -16,6 +16,12 @@ export type Profile = {
   business_address?: string;
   phone?: string;
   avatar_path?: string | null;
+  /** WhatsApp progress updates opt-in (notification migration). False or missing means not opted in. */
+  whatsapp_opt_in?: boolean;
+  /** WhatsApp number for notifications (migration 20261116). */
+  whatsapp_phone?: string;
+  /** When the user last switched WhatsApp notifications on (migration 20261116). */
+  whatsapp_opted_in_at?: string | null;
 };
 
 export type AgreementRow = {
@@ -31,6 +37,8 @@ export type AgreementRow = {
   created_at: string;
   updated_at: string;
   customer_id?: string | null;
+  /** Stored live revision counter (migration 20261112): incremented when a change is approved. */
+  revisions_used?: number;
 };
 
 export type ChangeRow = {
@@ -43,6 +51,8 @@ export type ChangeRow = {
   notes_for_customer: string;
   proposed_terms: Terms;
   price_delta_minor: number;
+  /** Fee for an extra revision added to this proposal's revised total, in minor units (0 when inside the included count). */
+  extra_revision_fee_minor?: number;
   decided_at: string | null;
   decided_by_name: string | null;
   decision_note: string | null;
