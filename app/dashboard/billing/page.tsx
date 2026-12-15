@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ShieldCheck } from 'lucide-react';
 import { requireSession, loadAgreements, ACTIVE_STATUSES } from '@/lib/data';
-import { PLAN_CONFIG } from '@/lib/plans';
+import { PLAN_CONFIG, PER_AGREEMENT_NGN_MINOR } from '@/lib/plans';
 import { formatMinorSafe } from '@/lib/money';
 import { PricingPlans } from '@/components/PricingPlans';
 import { SITE } from '@/lib/site';
@@ -30,7 +30,7 @@ function RequestBadge({ status }: { status: RequestStatus }) {
   return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${s.cls}`}>{s.label}</span>;
 }
 
-export default async function BillingPage({ searchParams }: { searchParams: { plan?: string; error?: string; ok?: string } }) {
+export default async function BillingPage({ searchParams }: { searchParams: { plan?: string; error?: string; ok?: string; qty?: string } }) {
   const { supabase, user, profile } = await requireSession();
   const [agreements, subRes, cfgRes, reqRes, adminRes] = await Promise.all([
     loadAgreements(supabase),
@@ -66,6 +66,12 @@ export default async function BillingPage({ searchParams }: { searchParams: { pl
   // old USD display config and is no longer used for what customers see or pay.
   const ngn = ngnPricesFromConfig(cfgRes.data);
   const price = (id: 'free' | 'pro' | 'premium') => (id === 'free' ? 0 : ngn[id]);
+
+  // Per-agreement quantity (1–5) from the page address. There is no credits system
+  // in the database, so agreement credits are always 0 for now (see the section below).
+  const qtyRaw = Number(searchParams.qty);
+  const qty = Number.isInteger(qtyRaw) && qtyRaw >= 1 && qtyRaw <= 5 ? qtyRaw : 1;
+  const perAgreementTotalMinor = PER_AGREEMENT_NGN_MINOR * qty;
 
   const stateLabel = sub?.state === 'active' ? 'Active' : sub?.state === 'expired' ? 'Expired' : 'Trial';
   const stateCls = sub?.state === 'expired' ? 'bg-warn-bg text-warn' : 'bg-ok-bg text-ok';
@@ -145,6 +151,26 @@ export default async function BillingPage({ searchParams }: { searchParams: { pl
         <p className="text-xs text-muted">When a paid plan ends, your trial does not restart. Nothing is deleted. You can still view and finish agreements, but not create new ones until you choose Pro, Premium, or pay ₦2,500 per agreement.</p>
       </section>
 
+      <section id="per-agreement" aria-label="Pay per agreement" className="card scroll-mt-20 space-y-3">
+        <h2 className="text-lg">Pay per agreement</h2>
+        <p className="text-sm text-muted">No subscription. One payment. One full agreement. Everything included.</p>
+        <p className="text-sm text-navy">Agreement credits: <strong>0</strong> <span className="text-muted">— there is no credits system yet, so this is always 0 for now.</span></p>
+        <form method="get" action="/dashboard/billing#per-agreement" className="flex flex-wrap items-end gap-2">
+          <div>
+            <label htmlFor="qty" className="label">Agreements</label>
+            <select id="qty" name="qty" defaultValue={qty} className="input">
+              {[1, 2, 3, 4, 5].map((n) => (<option key={n} value={n}>{n}</option>))}
+            </select>
+          </div>
+          <button className="btn-secondary">Update total</button>
+        </form>
+        <p className="text-sm text-navy">{qty} × agreement {nairaShort(PER_AGREEMENT_NGN_MINOR)}</p>
+        <p className="text-base font-bold text-navy">Total today {nairaShort(perAgreementTotalMinor)}</p>
+        <button type="button" disabled className="btn-primary w-full opacity-60">Pay {nairaShort(perAgreementTotalMinor)} with card</button>
+        <p role="status" className="rounded-lg border border-warn/30 bg-warn-bg p-3 text-sm text-warn">Per-agreement checkout is not connected yet — this button does not take a payment until the checkout is built.</p>
+        <p className="text-xs text-muted">Secure card payment through Paystack. Credits never expire.</p>
+      </section>
+
       {showCard && pcfg?.ngn_prices ? (
         <PaystackCheckout
           ngnPrices={{ pro: price('pro'), premium: price('premium') }}
@@ -191,6 +217,13 @@ export default async function BillingPage({ searchParams }: { searchParams: { pl
               </li>
             ))}
           </ul>
+        </section>
+      ) : null}
+
+      {cardPayments.length === 0 && (!sub || sub.history.length === 0) ? (
+        <section className="card" aria-label="Payments">
+          <h2 className="text-lg">Payments</h2>
+          <p className="mt-2 text-sm text-muted">No payments yet. Your receipts will appear here.</p>
         </section>
       ) : null}
 
