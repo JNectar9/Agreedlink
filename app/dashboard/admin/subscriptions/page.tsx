@@ -10,7 +10,7 @@ import { formatMinorSafe, minorToInputString, type CurrencyCode } from '@/lib/mo
 import { ngnPricesFromConfig } from '@/lib/pricing-format';
 import { Notice } from '@/components/Notice';
 import { SubmitButton } from '@/components/SubmitButton';
-import { isUuid, planLabel, subscriptionErrorCopy, usd, type PaidPlan, type PublicConfig, type RequestStatus } from '@/lib/subscriptions';
+import { isUuid, planLabel, subscriptionErrorCopy, type PaidPlan, type PublicConfig, type RequestStatus } from '@/lib/subscriptions';
 import {
   approveRequestAction, cancelSubscriptionAction, grantComplimentaryAction, rejectRequestAction, renewSubscriptionAction, updateConfigAction
 } from './actions';
@@ -27,7 +27,7 @@ type AdminRequest = {
   created_at: string; reviewed_at: string | null;
 };
 type AdminSub = {
-  id: string; plan: PaidPlan; kind: 'payment' | 'complimentary'; amount_minor: number; payment_reference: string | null; starts_at: string;
+  id: string; plan: PaidPlan; kind: 'payment' | 'complimentary'; amount_minor: number; currency: string; payment_reference: string | null; starts_at: string;
   expires_at: string; status: 'active' | 'cancelled'; admin_notes: string | null; cancelled_at: string | null; cancel_reason: string | null;
 };
 
@@ -85,7 +85,7 @@ export default async function AdminSubscriptionsPage({ searchParams }: { searchP
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl sm:text-3xl">Admin Dashboard</h1>
-          <p className="mt-1 text-sm text-muted">Subscriptions, revenue and requests — new sales in US dollars, paid by card through Paystack. Older payments were recorded in naira and are labelled historic below.</p>
+          <p className="mt-1 text-sm text-muted">Subscriptions, revenue and requests — new sales in naira, paid by card through Paystack. Older payments in US dollars are labelled historic below.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/dashboard/admin/affiliates" className="btn-primary"><Users size={16} aria-hidden="true" /> Affiliates</Link>
@@ -112,20 +112,20 @@ export default async function AdminSubscriptionsPage({ searchParams }: { searchP
               </div>
             </div>
             <div className="rounded-2xl border border-green-100 bg-green-50 p-5">
-              <div className="flex items-center gap-2 text-sm font-medium text-navy"><Wallet size={18} aria-hidden="true" /> Total revenue (lifetime) — US dollars</div>
-              <p className="mt-2 text-3xl font-bold text-navy">{formatMinorSafe(stats.revenueUsdLifetimeMinor, 'USD')}</p>
+              <div className="flex items-center gap-2 text-sm font-medium text-navy"><Wallet size={18} aria-hidden="true" /> Total revenue (lifetime) — naira</div>
+              <p className="mt-2 text-3xl font-bold text-navy">{formatMinorSafe(stats.revenueLifetimeMinor, stats.currency)}</p>
               <p className="mt-3 border-t border-green-100 pt-3 text-xs text-muted">
-                Earlier payments in naira (historic): {formatMinorSafe(stats.revenueLifetimeMinor, stats.currency)} in total — Card {formatMinorSafe(stats.revenueCardLifetimeMinor, stats.currency)} | Past manual payments {formatMinorSafe(stats.revenueBankLifetimeMinor, stats.currency)}. Complimentary grants are not counted. The naira and dollar totals are separate and are never added together or converted.
+                Card {formatMinorSafe(stats.revenueCardLifetimeMinor, stats.currency)} | Past manual payments {formatMinorSafe(stats.revenueBankLifetimeMinor, stats.currency)}. Complimentary grants are not counted. Earlier payments in US dollars (historic): {formatMinorSafe(stats.revenueUsdLifetimeMinor, 'USD')}. The naira and dollar totals are separate and are never added together or converted.
               </p>
             </div>
             <div className="rounded-2xl border border-purple-100 bg-purple-50 p-5">
-              <div className="flex items-center gap-2 text-sm font-medium text-navy"><TrendingUp size={18} aria-hidden="true" /> This month revenue — earlier payments in naira (historic)</div>
+              <div className="flex items-center gap-2 text-sm font-medium text-navy"><TrendingUp size={18} aria-hidden="true" /> This month revenue</div>
               <p className="mt-2 text-3xl font-bold text-navy">{formatMinorSafe(stats.revenueMonthMinor, stats.currency)}</p>
               <div className="mt-3 border-t border-purple-100 pt-3">
-                <p className="text-xs text-muted">Pending expected — earlier payments in naira (historic)</p>
+                <p className="text-xs text-muted">Pending expected</p>
                 <p className="text-2xl font-bold text-warn">{formatMinorSafe(stats.pendingExpectedMinor, stats.currency)}</p>
                 <p className="text-xs text-muted">From {stats.requestsPending} request{stats.requestsPending === 1 ? '' : 's'} waiting for review</p>
-                <p className="mt-2 text-xs text-muted">The dashboard does not split this month&apos;s revenue or pending amounts by currency yet, so no US-dollar figure is shown here. See the US-dollar lifetime total in the card beside this one.</p>
+                <p className="mt-2 text-xs text-muted">The dashboard does not split this month&apos;s revenue or pending amounts by currency yet, so no US-dollar figure is shown here. See the naira lifetime total in the card beside this one.</p>
               </div>
             </div>
             <div className="rounded-2xl border border-amber-100 bg-amber-50 p-5">
@@ -152,7 +152,7 @@ export default async function AdminSubscriptionsPage({ searchParams }: { searchP
                 </div>
               </div>
               <div className="mt-3"><RevenueChart trend={stats.trend} currency={stats.currency} /></div>
-              <p className="mt-2 text-xs text-muted">Revenue trend — earlier payments in naira (historic). US-dollar sales are not included in this chart yet.</p>
+              <p className="mt-2 text-xs text-muted">Revenue trend — naira. US-dollar sales are not included in this chart yet.</p>
             </section>
             <section className="card" aria-label="Quick actions">
               <h2 className="text-lg">Quick actions</h2>
@@ -204,26 +204,22 @@ export default async function AdminSubscriptionsPage({ searchParams }: { searchP
 
       <section id="settings" className="card scroll-mt-4" aria-label="Prices and payment settings">
         <h2 className="text-lg">Prices and payment settings</h2>
-        <p className="mt-1 text-sm text-muted">All new sales are by card through Paystack. Prices are in US dollars.</p>
+        <p className="mt-1 text-sm text-muted">All new sales are by card through Paystack. Prices are in naira.</p>
         <p className="hint">Subscribers see these on their Billing page. New prices apply to new payments only.</p>
         <form action={updateConfigAction} className="mt-4 space-y-4">
           <input type="hidden" name="back" value={here} />
-          {/* The Paystack charge amounts are kept here, unchanged, so saving still works. They are
-              not edited on this page — changing how customers are charged needs a billing change. */}
-          <input type="hidden" name="ngn_pro" defaultValue={minorToInputString(ngn.pro, 'NGN')} />
-          <input type="hidden" name="ngn_premium" defaultValue={minorToInputString(ngn.premium, 'NGN')} />
           <input type="hidden" name="payment_instructions" defaultValue={cfg?.payment_instructions ?? ''} />
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="price_pro" className="label">Pro price per month ($)</label>
-              <input id="price_pro" name="price_pro" inputMode="decimal" required defaultValue={cfg ? minorToInputString(cfg.prices.pro, 'USD') : '9.00'} className="input" />
+              <label htmlFor="ngn_pro" className="label">Pro price per month (₦)</label>
+              <input id="ngn_pro" name="ngn_pro" inputMode="decimal" required defaultValue={minorToInputString(ngn.pro, 'NGN')} className="input" />
             </div>
             <div>
-              <label htmlFor="price_premium" className="label">Premium price per month ($)</label>
-              <input id="price_premium" name="price_premium" inputMode="decimal" required defaultValue={cfg ? minorToInputString(cfg.prices.premium, 'USD') : '24.00'} className="input" />
+              <label htmlFor="ngn_premium" className="label">Premium price per month (₦)</label>
+              <input id="ngn_premium" name="ngn_premium" inputMode="decimal" required defaultValue={minorToInputString(ngn.premium, 'NGN')} className="input" />
             </div>
           </div>
-          <p className="hint">The prices customers see and pay by card through Paystack, in US dollars. Pro $9 and Premium $24 per month.</p>
+          <p className="hint">The prices customers see and pay by card through Paystack, in naira. Pro ₦14,000 and Premium ₦36,000 per month. These are the amounts Paystack charges.</p>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="support_email" className="label">Support email</label>
@@ -325,7 +321,7 @@ export default async function AdminSubscriptionsPage({ searchParams }: { searchP
                   return (
                     <li key={s.id} className="space-y-2 py-3 text-sm">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-semibold text-navy">{planLabel(s.plan)}{s.kind === 'complimentary' ? ' (complimentary)' : ` - ${usd(s.amount_minor)}`}</p>
+                        <p className="font-semibold text-navy">{planLabel(s.plan)}{s.kind === 'complimentary' ? ' (complimentary)' : ` - ${formatMinorSafe(s.amount_minor, s.currency || 'NGN')}`}</p>
                         <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${s.status === 'cancelled' ? 'bg-bad-bg text-bad' : live ? 'bg-ok-bg text-ok' : 'bg-slate-100 text-slate-700'}`}>{s.status === 'cancelled' ? 'Cancelled' : live ? 'Active or queued' : 'Ended'}</span>
                       </div>
                       <p className="text-xs text-muted">{formatDateTime(s.starts_at, tz)} to {formatDateTime(s.expires_at, tz)}{s.payment_reference ? `. Reference: ${s.payment_reference}` : ''}{s.admin_notes ? `. Note: ${s.admin_notes}` : ''}{s.cancel_reason ? `. Cancelled: ${s.cancel_reason}` : ''}</p>
@@ -357,7 +353,7 @@ export default async function AdminSubscriptionsPage({ searchParams }: { searchP
                     <p className="hint">Add paid time after the current period. Needs a new, unused payment reference.</p>
                     <div className="grid grid-cols-2 gap-3">
                       <div><label htmlFor="rn-months" className="label">Months</label><input id="rn-months" name="months" type="number" min={1} max={12} defaultValue={1} required className="input" /></div>
-                      <div><label htmlFor="rn-amount" className="label">Amount (USD)</label><input id="rn-amount" name="amount" inputMode="decimal" required defaultValue={cfg ? minorToInputString(cfg.prices[subs[0].plan], 'USD') : ''} className="input" /></div>
+                      <div><label htmlFor="rn-amount" className="label">Amount (₦)</label><input id="rn-amount" name="amount" inputMode="decimal" required defaultValue={minorToInputString(ngn[subs[0].plan], 'NGN')} className="input" /></div>
                     </div>
                     <div><label htmlFor="rn-ref" className="label">Payment reference</label><input id="rn-ref" name="payment_reference" required minLength={3} maxLength={120} className="input" /></div>
                     <div><label htmlFor="rn-note" className="label">Admin note (optional)</label><input id="rn-note" name="notes" maxLength={1000} className="input" /></div>
