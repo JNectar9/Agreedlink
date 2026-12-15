@@ -27,7 +27,13 @@ export const en = {
     change_clarification_requested: 'Customer asked a question about a change request',
     completed: 'Agreement marked as completed',
     expired: 'Customer link expired',
-    cancelled: 'Agreement cancelled'
+    cancelled: 'Agreement cancelled',
+    deposit_paid: 'Deposit paid',
+    deposit_refund_requested: 'Deposit refund requested',
+    deposit_refunded: 'Deposit refunded',
+    deposit_refund_failed: 'Deposit refund failed',
+    progress_update: 'Work progress update',
+    agreement_credit_used: 'Agreement created with a purchased credit'
   } as Record<string, string>,
   sources: {
     recorded_by_app: 'Recorded by AgreedLink',
@@ -44,10 +50,13 @@ export const en = {
     invalid_decision: 'That choice is not available.',
     plan_limit: 'You have reached the active agreement limit for your subscription plan. Complete or cancel an agreement to free a place, or view the plans on the Billing page.',
     free_plan_limit: 'Your trial allows 3 agreements in total, ever. You have used your 3 trial agreements. Choose Pro, Premium, or pay ₦2,500 per agreement to create more, on the Billing page.',
+    trial_used_up: 'Your trial allows 3 agreements in total, ever. You have used your 3 trial agreements. Choose Pro, Premium, or pay ₦2,500 per agreement to create more, on the Billing page.',
     change_already_pending: 'A change request is already waiting for the customer. Withdraw it before sending another.',
     invalid_amount: 'The revised total must stay above zero.',
     currency_mismatch: 'The currency of a change must match the agreement.',
     invalid_state: 'That action is not available for the current status.',
+    invalid_percent: 'Choose a progress of 0, 25, 50, 75 or 100%.',
+    refund_failed: 'Refund failed — do it manually in Paystack.',
     not_found: 'We could not find that agreement.',
     default: 'Something went wrong. Please try again.'
   } as Record<string, string>,
