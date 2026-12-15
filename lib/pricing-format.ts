@@ -52,3 +52,21 @@ export function ngnPricesFromConfig(cfg: unknown): { pro: number; premium: numbe
     premium: isPositiveInt(premium) ? premium : DEFAULT_NGN_MINOR.premium
   };
 }
+
+/** One agreement bought on its own, in kobo, from subscription_public_config. Falls back to ₦2,500. */
+export function perAgreementNgnFromConfig(cfg: unknown, fallback = 250000): number {
+  const value = (cfg as { per_agreement_ngn?: unknown } | null | undefined)?.per_agreement_ngn;
+  return isPositiveInt(value) ? value : fallback;
+}
+
+/** Trial agreements, total ever, from subscription_public_config. Falls back to 3. */
+export function trialAgreementsFromConfig(cfg: unknown, fallback = 3): number {
+  const value = (cfg as { trial_agreements?: unknown } | null | undefined)?.trial_agreements;
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100 ? value : fallback;
+}
+
+/** Extra-revision fee, in kobo, from subscription_public_config. Falls back to ₦5,000. */
+export function extraRevisionNgnFromConfig(cfg: unknown, fallback = 500000): number {
+  const value = (cfg as { extra_revision_ngn?: unknown } | null | undefined)?.extra_revision_ngn;
+  return isPositiveInt(value) ? value : fallback;
+}
