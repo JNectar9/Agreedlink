@@ -51,7 +51,7 @@ export default async function PricingPage() {
       <main className="mx-auto max-w-6xl px-4 py-10 sm:py-14">
         <header className="max-w-2xl">
           <h1 className="text-3xl sm:text-4xl">Simple pricing</h1>
-          <p className="mt-3 text-muted">Try 3 agreements free. No card required. After your 3rd agreement, choose Pro, Premium, or ₦2,500 per agreement. Prices are in naira — Pro is ₦14,000 and Premium is ₦36,000 per month.</p>
+          <p className="mt-3 text-muted">Try 3 agreements free. No card required. After your 3rd agreement, choose Pro ₦14,000/month, Premium ₦36,000/month, or ₦2,500 per agreement. Prices in naira.</p>
           {v.isAdmin ? (
             <Link href="/dashboard/admin/subscriptions#settings" className="btn-secondary mt-4"><ShieldCheck size={16} aria-hidden="true" /> Update prices (admin)</Link>
           ) : null}
@@ -67,15 +67,15 @@ export default async function PricingPage() {
           </div>
         </section>
 
-        {/* Additional features included with AgreedLink. */}
+        {/* Built in, every plan. */}
         <section aria-labelledby="more-features" className="mt-12 rounded-2xl border border-line bg-white p-6 shadow-sm">
-          <h2 id="more-features" className="text-xl">More features included</h2>
-          <p className="mt-2 text-sm text-muted">Included with AgreedLink, to help you agree the work, track changes, and get paid with confidence.</p>
+          <h2 id="more-features" className="text-xl">Built in, every plan</h2>
+          <p className="mt-2 text-sm text-muted">Included with every plan.</p>
           <ul className="mt-4 grid gap-4 sm:grid-cols-2">
-            <li className="text-sm text-ink"><span className="font-semibold text-navy">Approval + deposit in one link</span> — your client approves and pays the deposit in the same step.</li>
-            <li className="text-sm text-ink"><span className="font-semibold text-navy">Live revision counter</span> — see revisions used and remaining, and price extra revisions clearly.</li>
-            <li className="text-sm text-ink"><span className="font-semibold text-navy">WhatsApp-native change requests</span> — clients request changes from WhatsApp, recorded against the agreement.</li>
-            <li className="text-sm text-ink"><span className="font-semibold text-navy">Verified proof of approval</span> — a tamper-evident record of who approved what, and when.</li>
+            <li className="text-sm text-ink"><span className="font-semibold text-navy">Deposit in one link</span> — approve and pay the deposit together.</li>
+            <li className="text-sm text-ink"><span className="font-semibold text-navy">Live revision count</span> — both sides see revisions left.</li>
+            <li className="text-sm text-ink"><span className="font-semibold text-navy">WhatsApp changes</span> — request changes where you chat.</li>
+            <li className="text-sm text-ink"><span className="font-semibold text-navy">Verified proof</span> — time, code and record — saved.</li>
           </ul>
         </section>
 
