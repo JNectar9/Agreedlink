@@ -1,15 +1,19 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, ExternalLink, History, MessageSquare, RefreshCw, ShieldOff } from 'lucide-react';
+import { ArrowLeft, ExternalLink, History, Image as ImageIcon, MessageSquare, RefreshCw, ShieldOff, TrendingUp } from 'lucide-react';
 import { requireSession, displayStatus, OPEN_CHANGE, type AgreementRow, type ChangeRow } from '@/lib/data';
 import { customerUrl } from '@/lib/links';
 import { compareTerms, priceDifference, pricingLabel, type Terms } from '@/lib/terms';
 import { formatMinorSafe } from '@/lib/money';
+import { MAX_FILES_PER_AGREEMENT, parseLimits, toAttachment, type Attachment } from '@/lib/attachments';
+import { fileKind } from '@/lib/attachment-visibility';
 import { randomUUID } from 'node:crypto';
 import { describeIdentity } from '@/lib/identity';
 import { buildChangeShareMessage } from '@/lib/share-change';
 import { ChangeCalculator } from '@/components/ChangeCalculator';
 import { ChangeHistory } from '@/components/ChangeHistory';
+import { PictureGallery, type GalleryPicture } from '@/components/ImageLightbox';
+import { AttachmentUploader } from '@/components/AttachmentUploader';
 import { formatDateTime, formatPlainDate } from '@/lib/time';
 import { en } from '@/messages/en';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -36,13 +40,15 @@ export default async function AgreementPage({ params, searchParams }: { params: 
   if (!row) notFound();
   const a = row as AgreementRow;
 
-  const [versionsRes, changesRes, eventsRes, linkRes, approvalsRes, messagesRes] = await Promise.all([
+  const [versionsRes, changesRes, eventsRes, linkRes, approvalsRes, messagesRes, attachmentsRes, limitsRes] = await Promise.all([
     supabase.from('agreement_versions').select('version_number, terms, change_request_id').eq('agreement_id', a.id),
     supabase.from('change_requests').select('*').eq('agreement_id', a.id).order('created_at', { ascending: false }),
     supabase.from('agreement_events').select('*').eq('agreement_id', a.id).order('id', { ascending: false }),
     supabase.from('share_links').select('*').eq('agreement_id', a.id).is('revoked_at', null).maybeSingle(),
     supabase.from('version_approvals').select('*').eq('agreement_id', a.id),
-    supabase.from('customer_messages').select('*').eq('agreement_id', a.id).order('created_at', { ascending: false })
+    supabase.from('customer_messages').select('*').eq('agreement_id', a.id).order('created_at', { ascending: false }),
+    supabase.from('agreement_attachments').select('id, file_name, mime_type, size_bytes, created_at, customer_visible, storage_path').eq('agreement_id', a.id).eq('status', 'ready').order('created_at', { ascending: false }),
+    supabase.rpc('my_attachment_limits')
   ]);
 
   const current = (versionsRes.data ?? []).find((v) => v.version_number === a.current_version)?.terms as Terms | undefined;
@@ -62,6 +68,32 @@ export default async function AgreementPage({ params, searchParams }: { params: 
   const creatorName = profile.business_name || profile.display_name || 'I';
   const money = (m: number) => formatMinorSafe(m, a.currency);
 
+  // Summary strip. Deposit is 50% of the total; balance is the rest, due on delivery.
+  // DEPOSIT STATUS: no deposit payment is recorded in the database, so "Not paid yet" is the honest
+  // default. Do not show a deposit as paid without real payment data.
+  const depositMinor = Math.round(a.current_amount_minor / 2);
+  const balanceMinor = a.current_amount_minor - depositMinor;
+  // Revisions used = approved change requests, capped at what the terms include.
+  const revisionsUsed = Math.min(current.included_revisions, changes.filter((c) => c.status === 'approved').length);
+  const revisionsLeft = current.included_revisions - revisionsUsed;
+
+  // Pictures: same query as the attachments page. Private files are loaded here (owner view) but are
+  // never counted as visible to the client.
+  const attachRows = (attachmentsRes.data ?? []) as (Record<string, unknown> & { storage_path: string })[];
+  const attachItems = attachRows.map((r) => ({ file: toAttachment(r), path: r.storage_path })).filter((x): x is { file: Attachment; path: string } => x.file !== null);
+  const imagePaths = attachItems.filter((x) => fileKind(x.file.mimeType) === 'image').map((x) => x.path);
+  const signed = imagePaths.length > 0 ? await supabase.storage.from('attachments').createSignedUrls(imagePaths, 600) : null;
+  const thumb = new Map<string, string>((signed?.data ?? []).map((s) => [s.path ?? '', s.signedUrl] as [string, string]));
+  const pictures: GalleryPicture[] = attachItems.filter((x) => fileKind(x.file.mimeType) === 'image').map((x) => ({
+    id: x.file.id, fileName: x.file.fileName, mimeType: x.file.mimeType, sizeBytes: x.file.sizeBytes, createdAt: x.file.createdAt,
+    customerVisible: x.file.customerVisible, viewUrl: `/dashboard/attachments/${x.file.id}/download?inline=1`,
+    downloadUrl: `/dashboard/attachments/${x.file.id}/download`, thumbUrl: thumb.get(x.path) ?? null
+  }));
+  const otherFilesCount = attachItems.length - pictures.length;
+  const limits = parseLimits(limitsRes.data);
+  const slotsLeft = Math.max(0, MAX_FILES_PER_AGREEMENT - attachItems.length);
+  const canUpload = Boolean(limits && limits.maxFileBytes > 0 && slotsLeft > 0);
+
   return (
     <div className="space-y-6">
       <Link href="/dashboard" className="inline-flex items-center gap-1 text-sm font-medium text-brand"><ArrowLeft size={16} aria-hidden="true" /> All agreements</Link>
@@ -74,6 +106,13 @@ export default async function AgreementPage({ params, searchParams }: { params: 
         <StatusBadge status={shown} />
       </div>
       <Notice error={searchParams.error} ok={searchParams.ok} />
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="Agreement summary">
+        <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Total</p><p className="mt-1 text-xl font-bold text-navy">{money(a.current_amount_minor)}</p></div>
+        <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Delivery</p><p className="mt-1 text-xl font-bold text-navy">{formatPlainDate(a.current_delivery_date)}</p></div>
+        <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Deposit (50%)</p><p className="mt-1 text-xl font-bold text-navy">{money(depositMinor)}</p><p className="text-xs text-muted">Not paid yet</p></div>
+        <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Balance due on delivery</p><p className="mt-1 text-xl font-bold text-navy">{money(balanceMinor)}</p></div>
+        <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Revisions left</p><p className="mt-1 text-xl font-bold text-navy">{revisionsLeft} of {current.included_revisions}</p><p className="text-xs text-muted">{revisionsUsed} used · live count</p></div>
+      </section>
       <AgreementTools agreementId={a.id} />
 
       <section className="card" aria-labelledby="terms-h">
@@ -93,6 +132,64 @@ export default async function AgreementPage({ params, searchParams }: { params: 
           {current.excluded_work ? <div className="sm:col-span-2"><dt className="font-medium text-navy">Work not included</dt><dd className="whitespace-pre-wrap">{current.excluded_work}</dd></div> : null}
           {current.payment_terms_text ? <div className="sm:col-span-2"><dt className="font-medium text-navy">Payment terms (information only)</dt><dd className="whitespace-pre-wrap">{current.payment_terms_text}</dd></div> : null}
         </dl>
+      </section>
+
+      <section className="card" aria-labelledby="pictures-h">
+        <h2 id="pictures-h" className="flex items-center gap-2 text-lg"><ImageIcon size={18} aria-hidden="true" /> Pictures</h2>
+        {pictures.length === 0 ? (
+          <p className="mt-1 text-sm text-muted">No pictures yet. Add one below — the first picture is shown large.</p>
+        ) : (
+          <PictureGallery pictures={pictures} ownerName={creatorName} agreementId={a.id} otherFilesCount={otherFilesCount} />
+        )}
+        <div className="mt-4">
+          <h3 className="text-sm font-semibold text-navy">Add a picture</h3>
+          {canUpload && limits ? (
+            <div className="mt-2"><AttachmentUploader agreementId={a.id} limits={limits} slotsLeft={slotsLeft} /></div>
+          ) : (
+            <p className="mt-1 text-sm text-muted">Pictures are part of the Pro and Premium plans. <Link href={`/dashboard/agreements/${a.id}/attachments`} className="font-semibold text-brand">Manage attachments</Link>.</p>
+          )}
+          <p className="mt-1 text-xs text-muted">JPG or PNG, up to 10 MB each on Pro. Private pictures are never shown to the client.</p>
+        </div>
+      </section>
+
+      <section className="card" aria-labelledby="progress-h">
+        <h2 id="progress-h" className="flex items-center gap-2 text-lg"><TrendingUp size={18} aria-hidden="true" /> Work progress</h2>
+        <div className="mt-3">
+          <div className="flex items-center justify-between text-sm"><span className="font-medium text-navy">Work progress</span><span className="text-muted">0%</span></div>
+          <div className="mt-1 h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0} aria-label="Work progress">
+            <div className="h-full rounded-full bg-brand" style={{ width: '0%' }} />
+          </div>
+        </div>
+        {/*
+          PROGRESS UPDATES ARE NOT SAVED YET: there is no progress-updates table in the database, so this
+          form is disabled on purpose. Saving needs a database update first — do not wire it to
+          customer_messages (wrong table, would mislabel updates as customer messages).
+        */}
+        <fieldset disabled className="mt-4 space-y-2">
+          <label htmlFor="progress-update" className="label">Update</label>
+          <textarea id="progress-update" className="input" rows={2} placeholder="What has changed since the last update?" />
+          <label htmlFor="progress-percent" className="label">Progress</label>
+          <select id="progress-percent" className="input" defaultValue="25">
+            <option value="25">25% — started</option>
+            <option value="50">50% — halfway</option>
+            <option value="75">75% — almost done</option>
+            <option value="100">100% — delivered</option>
+          </select>
+          <button type="button" disabled className="btn-primary">Post update</button>
+        </fieldset>
+        <p className="mt-2 text-sm text-muted">Progress updates are not saved yet — this needs a database update before clients can see them.</p>
+        {events.length > 0 ? (
+          <ol className="mt-4 space-y-2 border-l-2 border-line pl-4">
+            {events.slice(0, 5).map((e) => (
+              <li key={e.id} className="text-sm">
+                <p className="font-semibold text-navy">{en.events[e.event_type] ?? e.event_type}{e.version_number ? ` (version ${e.version_number})` : ''}</p>
+                <p className="text-xs text-muted">{formatDateTime(e.created_at, tz)}</p>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="mt-3 text-sm text-muted">Agreement created · link sent to client</p>
+        )}
       </section>
 
       <section className="card" aria-labelledby="share-h">
@@ -154,7 +251,7 @@ export default async function AgreementPage({ params, searchParams }: { params: 
       {a.status === 'approved' && !open ? (
         <section className="card" aria-labelledby="complete-h">
           <h2 id="complete-h" className="text-lg">Finish the project</h2>
-          <p className="mt-1 text-sm text-muted">Marking the work complete is recorded as reported by you. It does not claim the customer confirmed receipt.</p>
+          <p className="mt-1 text-sm text-muted">Recorded as reported by you — it does not mean the customer confirmed receipt.</p>
           <form action={completeAgreementAction.bind(null, a.id)} className="mt-3"><SubmitButton variant="secondary">Mark as completed</SubmitButton></form>
         </section>
       ) : null}
