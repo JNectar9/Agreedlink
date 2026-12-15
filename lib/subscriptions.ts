@@ -57,10 +57,10 @@ export function isPaidPlan(value: unknown): value is PaidPlan {
 }
 
 export function planLabel(plan: string): string {
-  return plan === 'pro' ? 'Pro' : plan === 'premium' ? 'Premium' : 'Free';
+  return plan === 'pro' ? 'Pro' : plan === 'premium' ? 'Premium' : 'Trial';
 }
 
-/** Subscription money is always US dollars (the database enforces this). */
+/** Historic manual-subscription amounts were recorded in US dollars. New sales are in naira. */
 export function usd(minor: number): string {
   return formatMinor(minor, 'USD');
 }
@@ -68,6 +68,16 @@ export function usd(minor: number): string {
 /** Whole dollars in the headline, cents only when needed: 900 -> "$9", 950 -> "$9.50". */
 export function usdShort(minor: number): string {
   return minor % 100 === 0 ? `$${minor / 100}` : usd(minor);
+}
+
+/** Subscription money is in naira (the amount Paystack charges, in kobo). */
+export function ngn(minor: number): string {
+  return formatMinor(minor, 'NGN');
+}
+
+/** Whole naira in the headline, kobo only when needed: 1400000 -> "₦14,000", 1400050 -> "₦14,000.50". */
+export function ngnShort(minor: number): string {
+  return minor % 100 === 0 ? `₦${(minor / 100).toLocaleString('en-US')}` : ngn(minor);
 }
 
 export type RequestInput = { plan: PaidPlan; months: number; reference: string; notes: string };
@@ -85,7 +95,7 @@ export function parseRequestForm(input: Record<string, unknown>): { ok: true; va
   return { ok: true, value: { plan, months, reference, notes } };
 }
 
-/** Admin price input in dollars ("9", "9.50") to minor units. Positive and at most $10,000. */
+/** Admin price input in dollars ("9", "9.50") to minor units. Positive and at most $10,000. Only for historic manual-subscription amounts, which were recorded in dollars. */
 export function parsePriceToMinor(input: string): number | null {
   const minor = parseMoneyToMinor(input, 'USD');
   return minor !== null && minor > 0 && minor <= 1_000_000 ? minor : null;
