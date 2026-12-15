@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Bell, CheckCheck, CheckCircle2, Clock, CreditCard, FilePlus2, FileText, LayoutTemplate, LifeBuoy, PlusCircle, Sparkles, Users } from 'lucide-react';
 import { requireSession, loadAgreements, ACTIVE_STATUSES } from '@/lib/data';
 import { PLAN_CONFIG, isPlanId } from '@/lib/plans';
+import { nairaShort } from '@/lib/pricing-format';
 import { isOwnerEmail } from '@/lib/admin';
 import { platformStats } from '@/lib/platform';
 import { bucketByDay } from '@/lib/stats';
@@ -128,14 +129,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
               <p className="font-semibold text-navy">{plan.name} plan</p>
               <span className="rounded-full bg-ok-bg px-2.5 py-1 text-xs font-semibold text-ok">Active</span>
             </div>
-            <p className="mt-1 text-sm text-muted">{plan.usdPerMonth === 0 ? 'Trial — $0 · 3 trial agreements in total' : `$${plan.usdPerMonth} per month · Paid by card through Paystack`}</p>
+            <p className="mt-1 text-sm text-muted">{plan.ngnMinor === 0 ? 'Trial — ₦0 · 3 trial agreements in total' : `${nairaShort(plan.ngnMinor)} per month · Paid by card through Paystack`}</p>
             <Link href="/dashboard/billing" className="btn-secondary mt-3 w-full">Manage billing</Link>
           </section>
 
           <section className="relative z-0 rounded-2xl bg-brand p-5 text-white shadow-[0_8px_30px_rgba(23,105,255,0.3)]" aria-label="Upgrade">
             <Sparkles size={26} aria-hidden="true" />
             <h2 className="mt-2 text-lg !text-white">Need more room?</h2>
-            <p className="mt-1 text-sm text-blue-100">Pro allows 50 active agreements and Premium allows 200. After your 3 trial agreements, choose Pro, Premium, or $1.50 per agreement. You can pay by card through Paystack on the Billing page. A plan is activated only after the payment is confirmed.</p>
+            <p className="mt-1 text-sm text-blue-100">Pro allows 50 active agreements and Premium allows 200. After your 3 trial agreements, choose Pro, Premium, or ₦2,500 per agreement. You can pay by card through Paystack on the Billing page. A plan is activated only after the payment is confirmed.</p>
             <Link href="/dashboard/billing" className="btn mt-3 w-full bg-white text-navy hover:bg-brand-soft">View plans</Link>
           </section>
         </div>
