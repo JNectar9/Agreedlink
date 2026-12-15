@@ -10,11 +10,12 @@
 }
 
 @layer components {
-  .btn { @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60; }
-  .btn-primary { @apply btn bg-brand text-white hover:bg-brand-hover active:bg-navy; }
-  .btn-secondary { @apply btn border border-line bg-white text-navy hover:bg-brand-soft; }
-  .btn-danger { @apply btn border border-bad/30 bg-white text-bad hover:bg-bad-bg; }
-  .input { @apply block w-full rounded-xl border border-line bg-white px-3 py-2.5 text-base text-ink placeholder:text-muted/70 sm:text-sm; }
+  .btn { @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:shadow-none; }
+  .btn-primary { @apply btn bg-brand text-white shadow-[0_2px_10px_rgba(7,26,61,0.18)] hover:-translate-y-px hover:bg-brand-hover hover:shadow-[0_6px_16px_rgba(7,26,61,0.22)] active:translate-y-0 active:bg-navy active:shadow-none; }
+  .btn-secondary { @apply btn border border-line bg-white text-navy shadow-sm hover:-translate-y-px hover:bg-brand-soft hover:shadow active:translate-y-0 active:shadow-none; }
+  .btn-danger { @apply btn border border-bad/30 bg-white text-bad shadow-sm hover:-translate-y-px hover:bg-bad-bg hover:shadow active:translate-y-0 active:shadow-none; }
+  .btn-ghost { @apply btn text-navy hover:bg-brand-soft active:bg-brand-soft/70; }
+  .input { @apply block w-full rounded-2xl border border-line bg-white px-3 py-2.5 text-base text-ink placeholder:text-muted/70 sm:text-sm; }
   .label { @apply mb-1.5 block text-sm font-medium text-ink; }
   .hint { @apply mt-1 text-xs text-muted; }
   .auth-input { @apply block w-full rounded-2xl border border-brand/50 bg-[#061a45]/70 py-3.5 pl-12 pr-4 text-base text-white placeholder:text-blue-300/80 focus:border-brand focus:bg-[#071f52]; }
