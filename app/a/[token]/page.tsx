@@ -20,7 +20,7 @@ import { formatPlainDate } from '@/lib/time';
 import { compactMoney, reviewSubtitle, splitDeliverables } from '@/lib/review-layout';
 import { buildWhatsAppLink, isValidWhatsAppNumber, toWhatsAppDigits, whatsappLink } from '@/lib/site';
 import { errorCopy } from '@/messages/en';
-import { decideAgreementAction, decideChangeAction } from './actions';
+import { decideAgreementAction, decideChangeAction, startDepositCheckoutAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Review agreement', robots: { index: false, follow: false }, referrer: 'no-referrer' };
@@ -29,21 +29,30 @@ type View = {
   link_state: 'ok' | 'invalid' | 'revoked' | 'expired';
   creator_name?: string;
   business?: { email?: string | null; phone?: string | null; website?: string | null; address?: string | null } | null;
-  status?: 'awaiting_approval' | 'approved' | 'declined' | 'completed' | 'expired' | 'draft';
+  status?: 'awaiting_approval' | 'approved' | 'declined' | 'completed' | 'expired' | 'draft' | 'cancelled';
   version?: number;
   terms?: Terms;
   original_terms?: Terms;
   approval?: { approved_at: string; approved_by_name: string; auth_method?: string | null; verified_email?: string | null; email_matches_customer?: boolean | null } | null;
-  change?: { id: string; status: string; description: string; reason: string; notes_for_customer: string; proposed_terms: Terms } | null;
+  change?: { id: string; status: string; description: string; reason: string; notes_for_customer: string; proposed_terms: Terms; extra_revision_fee_minor?: number } | null;
+  deposit?: { amount_minor: number; currency: string; paid_at: string } | null;
+  refund?: { amount_minor: number; currency: string; status: string; refunded_at: string | null } | null;
+  progress?: { body: string; percent: number; created_at: string }[];
+  progress_percent?: number;
+  revisions_used?: number;
 };
 
 const DONE: Record<string, string> = {
   agreement_approve: 'Thank you. Your approval was recorded.',
   agreement_decline: 'Your decision to decline was recorded. The sender has been notified in the app.',
+  agreement_decline_refunded: 'Your decision to decline was recorded. Your deposit was refunded to the card you paid with.',
+  agreement_decline_refund_processing: 'Your decision to decline was recorded. Your deposit refund is on its way back to the card you paid with.',
+  agreement_decline_refund_failed: 'Your decision to decline was recorded. The deposit refund failed — please contact the sender on WhatsApp so they can refund it manually in Paystack.',
   agreement_clarify: 'Your question was sent. The sender can reply to you directly.',
   change_approve: 'Thank you. You approved the change and the new terms are now recorded.',
   change_reject: 'Your decision was recorded. The existing approved terms stay in place.',
-  change_clarify: 'Your question was sent. The proposal stays open until you decide.'
+  change_clarify: 'Your question was sent. The proposal stays open until you decide.',
+  deposit_paid: 'Thank you. Your deposit was received. Work can now start.'
 };
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -117,9 +126,18 @@ export default async function CustomerPage({ params, searchParams }: { params: {
   }));
 
   let viewerEmail: string | null = null;
+  let whatsappOptedIn = false;
   if (isSupabaseConfigured()) {
-    const { data: { user } } = await createClient().auth.getUser();
-    if (user?.email && user.email_confirmed_at) viewerEmail = user.email;
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user?.email && user.email_confirmed_at) {
+      viewerEmail = user.email;
+      // WhatsApp opt-in lives on the signed-in user's own profile row. The column
+      // arrives with the notification migration; if it is missing the query fails
+      // and the prompt below is shown, which is the safe side.
+      const { data: me } = await supabase.from('profiles').select('whatsapp_opt_in').eq('id', user.id).maybeSingle();
+      whatsappOptedIn = (me as { whatsapp_opt_in?: boolean } | null)?.whatsapp_opt_in === true;
+    }
   }
   const preview = searchParams.preview === '1';
   const pendingAgreement = view.status === 'awaiting_approval';
@@ -223,17 +241,41 @@ export default async function CustomerPage({ params, searchParams }: { params: {
         ) : null}
       </section>
 
-      {(pendingAgreement || view.status === 'approved') ? (
+      {(pendingAgreement || view.status === 'approved' || view.refund) ? (
         <section className="rounded-2xl border border-line bg-white p-4 shadow-sm" aria-labelledby="deposit-h">
-          <h2 id="deposit-h" className="flex items-center gap-2 text-lg font-bold text-navy"><Wallet size={20} className="text-brand" aria-hidden="true" /> Pay your deposit</h2>
-          <p className="mt-1 text-sm text-muted">Card · Paystack · 50% of {money(t.amount_minor)} · work starts after payment.</p>
+          <h2 id="deposit-h" className="flex items-center gap-2 text-lg font-bold text-navy"><Wallet size={20} className="text-brand" aria-hidden="true" /> {view.refund ? 'Deposit' : 'Pay your deposit'}</h2>
+          <p className="mt-1 text-sm text-muted">{view.refund ? 'Card · Paystack · 50% of ' + money(t.amount_minor) + '.' : 'Card · Paystack · 50% of ' + money(t.amount_minor) + ' · work starts after payment.'}</p>
           <dl className="mt-3 space-y-2 text-sm">
             <div className="flex justify-between gap-4"><dt className="text-muted">Total</dt><dd className="font-semibold text-navy">{money(t.amount_minor)}</dd></div>
             <div className="flex justify-between gap-4"><dt className="text-muted">Deposit due now (50%)</dt><dd className="font-semibold text-navy">{money(depositMinor)}</dd></div>
             <div className="flex justify-between gap-4"><dt className="text-muted">Balance on delivery</dt><dd className="font-semibold text-navy">{money(balanceMinor)}</dd></div>
           </dl>
-          <button type="button" disabled aria-describedby="deposit-note" className="btn-primary mt-4 w-full opacity-60">Pay {money(depositMinor)} deposit</button>
-          <p id="deposit-note" className="mt-2 rounded-xl bg-warn-bg p-3 text-sm text-warn">Deposit payment is not connected yet — paying here does not move money until the deposit checkout is built.</p>
+          {view.deposit ? (
+            <div className="mt-4 space-y-1 rounded-xl bg-ok-bg p-3 text-sm text-ok">
+              <p className="font-semibold">Deposit paid: {money(view.deposit.amount_minor)} on <LocalTime iso={view.deposit.paid_at} />.</p>
+              <p>Balance due on delivery: {money(t.amount_minor - view.deposit.amount_minor)}.</p>
+            </div>
+          ) : (
+            <form action={startDepositCheckoutAction.bind(null, token)} className="mt-4 space-y-3">
+              <div>
+                <label htmlFor="deposit-email" className="label">Your email for the Paystack receipt</label>
+                <input id="deposit-email" name="email" type="email" required maxLength={254} autoComplete="email" defaultValue={viewerEmail ?? ''} className="input" />
+              </div>
+              <button type="submit" className="btn-primary w-full">Pay {money(depositMinor)} deposit</button>
+              <p className="text-xs text-muted">You pay on Paystack&apos;s secure page. The deposit is recorded only after Paystack confirms the payment.</p>
+            </form>
+          )}
+          {view.refund ? (
+            <div className={`mt-3 rounded-xl p-3 text-sm ${view.refund.status === 'refunded' ? 'bg-ok-bg text-ok' : view.refund.status === 'failed' ? 'bg-bad-bg text-bad' : 'bg-warn-bg text-warn'}`}>
+              {view.refund.status === 'refunded' ? (
+                <p className="font-semibold">Deposit refunded: {money(view.refund.amount_minor)}{view.refund.refunded_at ? <> on <LocalTime iso={view.refund.refunded_at} /></> : null}. It goes back to the card you paid with.</p>
+              ) : view.refund.status === 'failed' ? (
+                <p className="font-semibold">Refund failed — please contact the sender on WhatsApp so they can refund it manually in Paystack.</p>
+              ) : (
+                <p className="font-semibold">Deposit refund on its way: {money(view.refund.amount_minor)} is being sent back to the card you paid with.</p>
+              )}
+            </div>
+          ) : null}
         </section>
       ) : null}
 
@@ -253,8 +295,17 @@ export default async function CustomerPage({ params, searchParams }: { params: {
 
       <section className="rounded-2xl border border-line bg-white p-4 shadow-sm" aria-labelledby="revisions-h">
         <h2 id="revisions-h" className="text-lg font-bold text-navy">Revisions</h2>
-        <p className="mt-2 text-sm"><span className="font-semibold text-navy">{t.included_revisions} revision{t.included_revisions === 1 ? '' : 's'} included.</span> {pricingLabel(t)}.</p>
-        <p className="mt-1 text-sm text-muted">Revisions used are not counted here yet — this is what the agreement includes.</p>
+        {(() => {
+          const used = view.revisions_used ?? 0;
+          const left = Math.max(0, t.included_revisions - used);
+          const extra = Math.max(0, used - t.included_revisions);
+          return (
+            <>
+              <p className="mt-2 text-sm"><span className="font-semibold text-navy">{left} of {t.included_revisions} revision{t.included_revisions === 1 ? '' : 's'} left ({used} used).</span> {pricingLabel(t)}.</p>
+              {extra > 0 ? <p className="mt-1 text-sm text-muted">{extra} extra revision{extra === 1 ? '' : 's'} beyond what is included — priced in the change you approved.</p> : null}
+            </>
+          );
+        })()}
         <a href={changeWhatsAppHref} target="_blank" rel="noopener noreferrer" className="btn-secondary mt-3 inline-flex items-center gap-2"><MessageCircle size={16} aria-hidden="true" /> Request change on WhatsApp</a>
       </section>
 
@@ -279,8 +330,37 @@ export default async function CustomerPage({ params, searchParams }: { params: {
 
       <section className="rounded-2xl border border-line bg-white p-4 shadow-sm" aria-labelledby="progress-h">
         <h2 id="progress-h" className="text-lg font-bold text-navy">Work progress</h2>
-        <p className="mt-2 text-sm text-muted">Register to follow this work and get every update.</p>
-        <p className="mt-1 text-sm text-muted">Progress updates are not available yet. For now, <Link href="/signup" className="font-semibold text-brand">create a free account</Link> or <Link href="/signin?next=/portal" className="font-semibold text-brand">log in</Link> with the same email the business has for you to keep this agreement in one place.</p>
+        {(() => {
+          const pct = view.progress_percent ?? 0;
+          const updates = view.progress ?? [];
+          return (
+            <>
+              <div className="mt-3">
+                <div className="flex items-center justify-between text-sm"><span className="font-medium text-navy">Work progress</span><span className="text-muted">{pct}%</span></div>
+                <div className="mt-1 h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Work progress">
+                  <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+              {updates.length > 0 ? (
+                <ol className="mt-4 space-y-3 border-l-2 border-line pl-4">
+                  {updates.map((u, i) => (
+                    <li key={`${u.created_at}-${i}`} className="text-sm">
+                      <p className="font-semibold text-navy">{u.percent}%</p>
+                      <p className="whitespace-pre-wrap text-ink">{u.body}</p>
+                      <p className="text-xs text-muted"><LocalTime iso={u.created_at} /></p>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="mt-2 text-sm text-muted">No progress updates yet. The sender posts updates here as the work moves.</p>
+              )}
+              {viewerEmail && !whatsappOptedIn ? (
+                <p className="mt-3 text-sm text-muted">Want progress updates on WhatsApp? Turn it on in <Link href="/dashboard/settings" className="font-semibold text-brand">Settings</Link>.</p>
+              ) : null}
+              <p className="mt-3 text-sm text-muted">Register to follow this work and get every update. <Link href="/signup" className="font-semibold text-brand">Create a free account</Link> or <Link href="/signin?next=/portal" className="font-semibold text-brand">log in</Link> with the same email the business has for you to keep this agreement in one place.</p>
+            </>
+          );
+        })()}
       </section>
 
       {pendingAgreement ? (
@@ -313,6 +393,9 @@ export default async function CustomerPage({ params, searchParams }: { params: {
           <p className="text-sm"><span className="font-medium text-navy">Reason:</span> {view.change.reason}</p>
           {view.change.notes_for_customer ? <p className="text-sm"><span className="font-medium text-navy">Note:</span> {view.change.notes_for_customer}</p> : null}
           <ComparisonTable rows={compareTerms(t, view.change.proposed_terms, view.original_terms)} difference={priceDifference(t, view.change.proposed_terms)} />
+          {(view.change.extra_revision_fee_minor ?? 0) > 0 ? (
+            <p className="text-sm text-muted">Includes an extra revision fee of {money(view.change.extra_revision_fee_minor as number)}. It is added to the new total above — you pay it as part of the project total, not as a separate charge.</p>
+          ) : null}
           <p className="text-sm text-muted">The terms above under &quot;Current approved&quot; stay in force unless you approve this change.</p>
           <form action={decideChangeAction.bind(null, token)} className="space-y-4">
             <input type="hidden" name="change_id" value={view.change.id} />
