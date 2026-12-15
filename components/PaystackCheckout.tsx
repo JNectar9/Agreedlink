@@ -1,10 +1,11 @@
 import { CreditCard } from 'lucide-react';
 import { SubmitButton } from '@/components/SubmitButton';
 import { startPaystackCheckoutAction } from '@/app/dashboard/billing/paystack/actions';
-import { planLabel, usdShort } from '@/lib/subscriptions';
+import { planLabel } from '@/lib/subscriptions';
+import { nairaShort } from '@/lib/pricing-format';
 
 type Props = {
-  usdPrices: { pro: number; premium: number };
+  ngnPrices: { pro: number; premium: number };
   preselect: 'pro' | 'premium';
   /** An active manual (or complimentary) plan blocks card checkout until it ends. */
   blockedByManual: boolean;
@@ -12,13 +13,13 @@ type Props = {
   activePaystackPlan: 'pro' | 'premium' | null;
 };
 
-export function PaystackCheckout({ usdPrices, preselect, blockedByManual, activePaystackPlan }: Props) {
+export function PaystackCheckout({ ngnPrices, preselect, blockedByManual, activePaystackPlan }: Props) {
   const disabled = blockedByManual;
   return (
     <section id="card" aria-label="Pay by card" className="card scroll-mt-20 space-y-3">
       <h2 className="flex items-center gap-2 text-lg"><CreditCard size={18} aria-hidden="true" /> Pay by card (Paystack)</h2>
       <p className="rounded-xl border border-brand/20 bg-brand-soft p-3 text-sm text-navy">
-        Pro {usdShort(usdPrices.pro)} and Premium {usdShort(usdPrices.premium)} per month. You pay on Paystack&apos;s secure page, and your plan starts once Paystack confirms the payment.
+        Pro {nairaShort(ngnPrices.pro)} and Premium {nairaShort(ngnPrices.premium)} per month. You pay on Paystack&apos;s secure page, and your plan starts once Paystack confirms the payment.
       </p>
       {blockedByManual ? (
         <p role="status" className="rounded-lg border border-warn/30 bg-warn-bg p-3 text-sm text-warn">
@@ -33,8 +34,8 @@ export function PaystackCheckout({ usdPrices, preselect, blockedByManual, active
           <div>
             <label htmlFor="card_plan" className="label">Plan (1 month)</label>
             <select id="card_plan" name="plan" defaultValue={preselect} className="input">
-              <option value="pro">Pro: {usdShort(usdPrices.pro)} per month</option>
-              <option value="premium">Premium: {usdShort(usdPrices.premium)} per month</option>
+              <option value="pro">Pro: {nairaShort(ngnPrices.pro)} per month</option>
+              <option value="premium">Premium: {nairaShort(ngnPrices.premium)} per month</option>
             </select>
             <p className="hint">One payment adds one month. Pay again before it ends to renew.</p>
           </div>
