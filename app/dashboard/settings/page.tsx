@@ -22,13 +22,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: { e
   const avatarUrl = await signedAvatarUrl(supabase, profile.avatar_path);
   const name = profile.display_name || user.email || 'A';
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || 'A';
-  // Only the platform owner sees JNectar's own details pre-filled, and only while those fields are empty.
+  // Only the platform owner sees JNectar's own phone pre-filled, and only while that field is empty.
   const owner = isOwnerEmail(user.email);
   const biz = {
     name: profile.business_name || (owner ? SITE.company : ''),
-    email: profile.business_email || (owner ? SITE.email : ''),
+    email: profile.business_email || '',
     phone: profile.business_phone || (owner ? SITE.phone : ''),
-    website: profile.business_website || (owner ? SITE.website : '')
+    website: profile.business_website || ''
   };
 
   return (
@@ -57,7 +57,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: { e
         <div>
           <label htmlFor="phone" className="label">Phone number (optional)</label>
           <input id="phone" name="phone" type="tel" defaultValue={profile.phone ?? ''} maxLength={30} autoComplete="tel" className="input" />
-          <p className="hint">Include country code (e.g. +234...)</p>
         </div>
 
         <div className="border-t border-line pt-4">
@@ -88,7 +87,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: { e
         <div className="border-t border-line pt-4"><h2 className="text-lg">Preferences</h2></div>
         <div className="rounded-xl border border-brand/20 bg-brand-soft p-3 text-sm text-navy">
           <p className="font-semibold">Default currency is for new agreements only.</p>
-          <p className="mt-1 text-muted">Your AgreedLink subscription is always billed in naira — Pro ₦14,000 per month, Premium ₦36,000 per month, or ₦2,500 per agreement — and paid by card through Paystack. International cards pay the same naira amount; your bank converts it. Your default currency never changes what you pay for AgreedLink.</p>
+          <p className="mt-1 text-muted">Your subscription is always billed in naira — Pro ₦14,000/month, Premium ₦36,000/month, or ₦2,500 per agreement — paid by card through Paystack. Your default currency never changes what you pay.</p>
         </div>
         <TimezoneField defaultValue={profile.timezone} zones={zoneList} />
         <CurrencyField id="default_currency" name="default_currency" label="Default currency" defaultValue={profile.default_currency} currencies={currencyOptions()} detectUserCurrency hint="Used for new agreements only. Each agreement keeps the currency it was created in, and AgreedLink never converts amounts." />
