@@ -8,12 +8,12 @@ import { RevenueChart } from '@/components/RevenueChart';
 import { parseDashboard, parseRange } from '@/lib/admin-dashboard';
 import { formatMinorSafe, minorToInputString, type CurrencyCode } from '@/lib/money';
 import { nairaShort, ngnPricesFromConfig } from '@/lib/pricing-format';
-import { PLAN_CONFIG, PER_AGREEMENT_NGN_MINOR } from '@/lib/plans';
+import { PLAN_CONFIG, EXTRA_REVISION_NGN_MINOR, PER_AGREEMENT_NGN_MINOR } from '@/lib/plans';
 import { Notice } from '@/components/Notice';
 import { SubmitButton } from '@/components/SubmitButton';
 import { isUuid, planLabel, subscriptionErrorCopy, type PaidPlan, type PublicConfig, type RequestStatus } from '@/lib/subscriptions';
 import {
-  approveRequestAction, cancelSubscriptionAction, grantComplimentaryAction, rejectRequestAction, renewSubscriptionAction, updateConfigAction
+  approveRequestAction, cancelSubscriptionAction, grantComplimentaryAction, rejectRequestAction, renewSubscriptionAction, updateConfigAction, updateWhatsAppConfigAction
 } from './actions';
 
 export const metadata = { title: 'Admin: subscriptions' };
@@ -80,6 +80,7 @@ export default async function AdminSubscriptionsPage({ searchParams }: { searchP
   const loadError = pendingRes.error ?? reqRes?.error ?? cfgRes.error ?? subsRes.error ?? null;
   const now = Date.now();
   const hasActive = subs.some((s) => s.status === 'active' && new Date(s.expires_at).getTime() > now);
+  const whatsappConnected = cfg?.whatsapp_enabled === true && Boolean(cfg?.whatsapp_phone_number_id);
 
   return (
     <div className="max-w-5xl space-y-5">
@@ -90,6 +91,7 @@ export default async function AdminSubscriptionsPage({ searchParams }: { searchP
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/dashboard/admin/affiliates" className="btn-primary"><Users size={16} aria-hidden="true" /> Affiliates</Link>
+          <Link href="/dashboard/admin/updates" className="btn-secondary">Platform updates</Link>
           <Link href="/dashboard/billing" className="btn-secondary"><ArrowLeft size={16} aria-hidden="true" /> Back to billing</Link>
         </div>
       </div>
@@ -223,14 +225,18 @@ export default async function AdminSubscriptionsPage({ searchParams }: { searchP
             </div>
             <div>
               <label htmlFor="ngn_per_agreement" className="label">Per agreement · one-time, no subscription (₦)</label>
-              <input id="ngn_per_agreement" inputMode="decimal" disabled defaultValue={minorToInputString(PER_AGREEMENT_NGN_MINOR, 'NGN')} className="input opacity-60" />
+              <input id="ngn_per_agreement" name="ngn_per_agreement" inputMode="decimal" required defaultValue={minorToInputString(cfg?.per_agreement_ngn ?? PER_AGREEMENT_NGN_MINOR, 'NGN')} className="input" />
             </div>
             <div>
               <label htmlFor="trial_agreements" className="label">Trial · free agreements, total</label>
-              <input id="trial_agreements" inputMode="numeric" disabled defaultValue={PLAN_CONFIG.free.activeAgreements} className="input opacity-60" />
+              <input id="trial_agreements" name="trial_agreements" inputMode="numeric" required defaultValue={String(cfg?.trial_agreements ?? PLAN_CONFIG.free.activeAgreements)} className="input" />
+            </div>
+            <div>
+              <label htmlFor="ngn_extra_revision" className="label">Extra revision fee · per revision, naira (₦)</label>
+              <input id="ngn_extra_revision" name="ngn_extra_revision" inputMode="decimal" required defaultValue={minorToInputString(cfg?.extra_revision_ngn ?? EXTRA_REVISION_NGN_MINOR, 'NGN')} className="input" />
             </div>
           </div>
-          <p className="hint">The prices customers see and pay by card through Paystack, in naira. New prices apply to new payments only. Per agreement and Trial are saved in code for now — needs a database setting before an admin can change it here.</p>
+          <p className="hint">The prices customers see and pay by card through Paystack, in naira. New prices apply to new payments only. Trial is the number of free agreements in total, ever. The extra revision fee is added to a change&apos;s new total when it uses a revision beyond the included count (naira agreements only).</p>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="support_email" className="label">Support email</label>
@@ -248,16 +254,39 @@ export default async function AdminSubscriptionsPage({ searchParams }: { searchP
         <div className="border-t border-line bg-page p-5 sm:p-6">
           <h3 className="text-base font-semibold text-navy">What customers see</h3>
           <ul className="mt-3 space-y-1.5 text-sm text-navy">
-            <li className="flex justify-between gap-2"><span>Trial</span><strong>₦0 · {PLAN_CONFIG.free.activeAgreements} agreements</strong></li>
+            <li className="flex justify-between gap-2"><span>Trial</span><strong>₦0 · {cfg?.trial_agreements ?? PLAN_CONFIG.free.activeAgreements} agreements</strong></li>
             <li className="flex justify-between gap-2"><span>Pro</span><strong>{nairaShort(ngn.pro)}/month</strong></li>
             <li className="flex justify-between gap-2"><span>Premium</span><strong>{nairaShort(ngn.premium)}/month</strong></li>
-            <li className="flex justify-between gap-2"><span>Per agreement</span><strong>{nairaShort(PER_AGREEMENT_NGN_MINOR)}</strong></li>
+            <li className="flex justify-between gap-2"><span>Per agreement</span><strong>{nairaShort(cfg?.per_agreement_ngn ?? PER_AGREEMENT_NGN_MINOR)}</strong></li>
+            <li className="flex justify-between gap-2"><span>Extra revision</span><strong>{nairaShort(cfg?.extra_revision_ngn ?? EXTRA_REVISION_NGN_MINOR)}</strong></li>
           </ul>
           <div className="mt-4 flex flex-wrap gap-2">
             <Link href="/" className="btn-secondary">View homepage</Link>
             <Link href="/dashboard/admin/affiliates" className="btn-secondary"><Users size={16} aria-hidden="true" /> Affiliate applications</Link>
             <Link href="/dashboard/billing" className="btn-secondary">Billing page</Link>
           </div>
+        </div>
+        <div className="border-t border-line bg-page p-5 sm:p-6">
+          <h3 className="text-base font-semibold text-navy">WhatsApp notifications</h3>
+          <p className="mt-1 text-sm text-muted">
+            {whatsappConnected
+              ? 'Connected'
+              : 'Not connected — add your WhatsApp Business phone number ID and access token in Vercel, then switch this on.'}
+          </p>
+          <form action={updateWhatsAppConfigAction} className="mt-3 space-y-3">
+            <input type="hidden" name="back" value={here} />
+            <label htmlFor="whatsapp_enabled" className="flex cursor-pointer items-start gap-2 text-sm text-navy">
+              <input id="whatsapp_enabled" name="whatsapp_enabled" type="checkbox" defaultChecked={cfg?.whatsapp_enabled === true} className="mt-0.5 h-5 w-5 shrink-0 accent-[#1769FF]" />
+              <span>Send WhatsApp notifications</span>
+            </label>
+            <div>
+              <label htmlFor="whatsapp_phone_number_id" className="label">WhatsApp Business phone number ID</label>
+              <input id="whatsapp_phone_number_id" name="whatsapp_phone_number_id" inputMode="numeric" maxLength={100} autoComplete="off" defaultValue={cfg?.whatsapp_phone_number_id ?? ''} className="input" />
+              <p className="hint">Digits only. Find it in Meta Business Suite under your WhatsApp Business number.</p>
+            </div>
+            <p className="hint">The access token is not entered here. Add WHATSAPP_ACCESS_TOKEN in Vercel env vars.</p>
+            <SubmitButton pendingText="Saving..." className="w-full sm:w-auto">Save WhatsApp settings</SubmitButton>
+          </form>
         </div>
       </section>
 
