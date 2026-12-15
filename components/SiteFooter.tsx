@@ -28,8 +28,6 @@ export function SiteFooter() {
               className="rounded-full border border-white/30 px-2 py-0.5 text-xs text-white hover:bg-white/10"
               href={whatsappLink()} target="_blank" rel="noopener noreferrer">Chat</a> : null}
           </li>
-          <li className="break-words"><span className="text-blue-200">Email:</span> <a className={a} href={`mailto:${SITE.email}`}>{SITE.email}</a></li>
-          <li className="break-words"><span className="text-blue-200">Website:</span> <a className={a} href={SITE.website} target="_blank" rel="noopener noreferrer">{SITE.website.replace(/^https?:\/\//, '')}</a></li>
           {SITE.address ? <li className="text-blue-200">{SITE.address}</li> : null}
           {socials.map((s) => (<li key={s.name}><a className={a} href={s.url} target="_blank" rel="noopener noreferrer">{s.name}</a></li>))}
         </ul>
@@ -43,8 +41,8 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 pb-24 pt-5 text-xs text-blue-200 sm:flex-row sm:justify-between sm:pb-5">
-          <p>Created by {SITE.company}</p>
-          <p>{SITE.product} is not a bank, escrow service, payment processor, or law firm.</p>
+          <p>© {new Date().getFullYear()} {SITE.company}. All rights reserved.</p>
+          <p>{SITE.product} is not a bank, escrow service, payment processor, or law firm. It records approvals; it does not verify identity or provide legal advice.</p>
         </div>
       </div>
       {whatsappAvailable ? <WhatsAppWidget number={SITE.whatsapp} /> : null}
