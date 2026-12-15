@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { isValidWhatsAppNumber, toWhatsAppDigits } from '@/lib/site';
 import { parseMoneyToMinor } from '@/lib/money';
-import { isPaidPlan, isUuid, subscriptionErrorCopy } from '@/lib/subscriptions';
+import { isPaidPlan, isUuid, parsePriceToMinor, subscriptionErrorCopy } from '@/lib/subscriptions';
 
 const BASE = '/dashboard/admin/subscriptions';
 
