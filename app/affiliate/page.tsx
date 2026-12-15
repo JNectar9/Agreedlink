@@ -15,7 +15,6 @@ export default async function AffiliateDashboard({ searchParams }: { searchParam
   const { supabase, profile, dash } = await requireAffiliate(days);
   const refRes = await supabase.rpc('affiliate_referral_list', { p_limit: 5 });
   const recent = parseReferrals(refRes.data);
-  const cur = profile.default_currency;
   const link = referralUrl(dash.code, siteBase());
   const next = nextPayoutDate();
   const sum = (k: 'clicks' | 'registrations') => dash.series.reduce((a, p) => a + p[k], 0);
@@ -26,7 +25,7 @@ export default async function AffiliateDashboard({ searchParams }: { searchParam
     { label: 'Total Clicks', value: String(dash.clicks), sub: `Last ${days} days: ${sum('clicks')}`, Icon: MousePointerClick, tile: 'bg-brand-soft text-brand' },
     { label: 'Total Registrations', value: String(dash.registrations), sub: `Last ${days} days: ${sum('registrations')}`, Icon: Users, tile: 'bg-brand-soft text-brand' },
     { label: 'Paying Customers', value: String(dash.paying), sub: `Conversion: ${conversionRate(dash.paying, dash.clicks)}`, Icon: DollarSign, tile: 'bg-purple-100 text-purple-600' },
-    { label: 'Total Commissions', value: moneyText(dash.totals, earnedOf, cur), sub: 'Pending, approved and paid', Icon: Trophy, tile: 'bg-ok-bg text-ok' }
+    { label: 'Total Commissions', value: moneyText(dash.totals, earnedOf, 'NGN'), sub: 'Pending, approved and paid', Icon: Trophy, tile: 'bg-ok-bg text-ok' }
   ];
 
   return (
@@ -34,7 +33,7 @@ export default async function AffiliateDashboard({ searchParams }: { searchParam
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold sm:text-3xl">Welcome back, {first}! <span aria-hidden="true">&#128075;</span></h1>
-          <p className="mt-1 text-muted">Track your referrals, earnings and payouts all in one place.</p>
+          <p className="mt-1 text-muted">Earn on every paid plan you bring in. Paid in naira.</p>
         </div>
         <div className="hidden shrink-0 items-center gap-3 sm:flex">
           <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand text-lg font-bold text-white" aria-hidden="true">{first.charAt(0).toUpperCase()}</span>
@@ -112,19 +111,20 @@ export default async function AffiliateDashboard({ searchParams }: { searchParam
             <li className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-2">
               <Clock size={18} className="text-warn" aria-hidden="true" /> Pending Commissions</span>
-              <strong className="text-right text-navy">{moneyText(dash.totals, (t) => t.pendingMinor, cur)}</strong>
+              <strong className="text-right text-navy">{moneyText(dash.totals, (t) => t.pendingMinor, 'NGN')}</strong>
               </li>
             <li className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-2">
               <CheckCircle2 size={18} className="text-ok" aria-hidden="true" /> Approved Commissions</span>
-              <strong className="text-right text-navy">{moneyText(dash.totals, (t) => t.approvedMinor, cur)}</strong>
+              <strong className="text-right text-navy">{moneyText(dash.totals, (t) => t.approvedMinor, 'NGN')}</strong>
               </li>
             <li className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-2">
               <UserCheck size={18} className="text-muted" aria-hidden="true" /> Total Paid</span>
-              <strong className="text-right text-navy">{moneyText(dash.totals, (t) => t.paidMinor, cur)}</strong>
+              <strong className="text-right text-navy">{moneyText(dash.totals, (t) => t.paidMinor, 'NGN')}</strong>
               </li>
           </ul>
+          <p className="mt-3 text-xs text-muted">New commissions are in naira. Older US-dollar amounts are historic and shown separately — never converted or added to naira totals.</p>
           <Link href="/affiliate/payments" className="mt-4 inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-brand text-sm font-semibold text-white">View Payment History</Link>
         </section>
       </div>
@@ -135,12 +135,16 @@ export default async function AffiliateDashboard({ searchParams }: { searchParam
             <h2 className="flex items-center gap-2 text-lg font-bold text-navy"><Users size={20} className="text-brand" aria-hidden="true" /> Recent Referrals</h2>
             <Link href="/affiliate/referrals" className="text-sm font-semibold text-brand">View All</Link>
           </div>
-          <div className="mt-2"><ReferralList rows={recent} fallbackCurrency={cur} /></div>
+          <div className="mt-2"><ReferralList rows={recent} fallbackCurrency="NGN" /></div>
         </section>
 
-        <section aria-label="Affiliate tips" className="rounded-2xl border border-brand/15 bg-brand-soft p-5">
-          <h2 className="flex items-center gap-2 text-lg font-bold text-navy"><Lightbulb size={20} className="text-brand" aria-hidden="true" /> Affiliate Tips</h2>
-          <p className="mt-2 text-sm text-ink">Share your referral link on social media, in your WhatsApp status or with your clients. The more people you reach, the more chances you have to earn.</p>
+        <section aria-label="How you earn" className="rounded-2xl border border-brand/15 bg-brand-soft p-5">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-navy"><Lightbulb size={20} className="text-brand" aria-hidden="true" /> How you earn</h2>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-ink">
+            <li>Share your link.</li>
+            <li>They pay for a plan — Pro, Premium or per agreement.</li>
+            <li>You earn in naira. Tracked here. Paid to your bank.</li>
+          </ol>
           <Link href="/affiliate/help" className="mt-4 inline-flex min-h-[44px] items-center rounded-xl bg-brand px-4 text-sm font-semibold text-white">View Full Guide</Link>
         </section>
       </div>
