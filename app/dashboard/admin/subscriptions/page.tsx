@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, CalendarClock, CreditCard, Mail, Settings, Users, Wallet, Bell, TrendingUp } from 'lucide-react';
+import { ArrowLeft, CalendarClock, CreditCard, MessageCircle, Settings, Users, Wallet, Bell, TrendingUp } from 'lucide-react';
 import { requireSession } from '@/lib/data';
 import { formatDateTime } from '@/lib/time';
-import { SITE } from '@/lib/site';
+import { whatsappLink } from '@/lib/site';
 import { RevenueChart } from '@/components/RevenueChart';
 import { parseDashboard, parseRange } from '@/lib/admin-dashboard';
 import { formatMinorSafe, minorToInputString, type CurrencyCode } from '@/lib/money';
-import { ngnPricesFromConfig } from '@/lib/pricing-format';
+import { nairaShort, ngnPricesFromConfig } from '@/lib/pricing-format';
+import { PLAN_CONFIG, PER_AGREEMENT_NGN_MINOR } from '@/lib/plans';
 import { Notice } from '@/components/Notice';
 import { SubmitButton } from '@/components/SubmitButton';
 import { isUuid, planLabel, subscriptionErrorCopy, type PaidPlan, type PublicConfig, type RequestStatus } from '@/lib/subscriptions';
@@ -160,7 +161,7 @@ export default async function AdminSubscriptionsPage({ searchParams }: { searchP
                 <Link href="#manage" className="flex min-h-[72px] flex-col items-start justify-center gap-1 rounded-xl border border-line p-3 hover:bg-brand-soft"><CreditCard size={20} className="text-brand" aria-hidden="true" /> Manage subscriptions</Link>
                 <Link href="#settings" className="flex min-h-[72px] flex-col items-start justify-center gap-1 rounded-xl border border-line p-3 hover:bg-brand-soft"><Settings size={20} className="text-ok" aria-hidden="true" /> Update settings</Link>
                 <Link href={`${back('pending', userId, range)}#requests`} className="flex min-h-[72px] flex-col items-start justify-center gap-1 rounded-xl border border-line p-3 hover:bg-brand-soft"><Bell size={20} className="text-warn" aria-hidden="true" /> Review requests</Link>
-                <a href={`mailto:${cfg?.support_email?.trim() || SITE.email}`} className="flex min-h-[72px] flex-col items-start justify-center gap-1 rounded-xl border border-line p-3 hover:bg-brand-soft"><Mail size={20} className="text-brand" aria-hidden="true" /> Contact support</a>
+                <a href={whatsappLink('Hello, I need help with AgreedLink.')} target="_blank" rel="noopener noreferrer" className="flex min-h-[72px] flex-col items-start justify-center gap-1 rounded-xl border border-line p-3 hover:bg-brand-soft"><MessageCircle size={20} className="text-brand" aria-hidden="true" /> Contact support</a>
               </div>
             </section>
           </div>
@@ -202,24 +203,34 @@ export default async function AdminSubscriptionsPage({ searchParams }: { searchP
         </>
       ) : null}
 
-      <section id="settings" className="card scroll-mt-4" aria-label="Prices and payment settings">
-        <h2 className="text-lg">Prices and payment settings</h2>
-        <p className="mt-1 text-sm text-muted">All new sales are by card through Paystack. Prices are in naira.</p>
-        <p className="hint">Subscribers see these on their Billing page. New prices apply to new payments only.</p>
-        <form action={updateConfigAction} className="mt-4 space-y-4">
+      <section id="settings" className="scroll-mt-4 overflow-hidden rounded-2xl border border-line bg-white shadow-sm" aria-label="Update prices">
+        <div className="bg-navy p-5 text-white sm:p-6">
+          <p className="text-xs font-semibold uppercase tracking-wide text-white/70">Admin only</p>
+          <h2 className="mt-1 text-xl font-bold text-white">Update prices</h2>
+          <p className="mt-1 text-sm text-white/80">Naira · Paystack. Customers see the new price immediately.</p>
+        </div>
+        <form action={updateConfigAction} className="space-y-5 p-5 sm:p-6">
           <input type="hidden" name="back" value={here} />
           <input type="hidden" name="payment_instructions" defaultValue={cfg?.payment_instructions ?? ''} />
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="ngn_pro" className="label">Pro price per month (₦)</label>
+              <label htmlFor="ngn_pro" className="label">Pro · per month (₦)</label>
               <input id="ngn_pro" name="ngn_pro" inputMode="decimal" required defaultValue={minorToInputString(ngn.pro, 'NGN')} className="input" />
             </div>
             <div>
-              <label htmlFor="ngn_premium" className="label">Premium price per month (₦)</label>
+              <label htmlFor="ngn_premium" className="label">Premium · per month (₦)</label>
               <input id="ngn_premium" name="ngn_premium" inputMode="decimal" required defaultValue={minorToInputString(ngn.premium, 'NGN')} className="input" />
             </div>
+            <div>
+              <label htmlFor="ngn_per_agreement" className="label">Per agreement · one-time, no subscription (₦)</label>
+              <input id="ngn_per_agreement" inputMode="decimal" disabled defaultValue={minorToInputString(PER_AGREEMENT_NGN_MINOR, 'NGN')} className="input opacity-60" />
+            </div>
+            <div>
+              <label htmlFor="trial_agreements" className="label">Trial · free agreements, total</label>
+              <input id="trial_agreements" inputMode="numeric" disabled defaultValue={PLAN_CONFIG.free.activeAgreements} className="input opacity-60" />
+            </div>
           </div>
-          <p className="hint">The prices customers see and pay by card through Paystack, in naira. Pro ₦14,000 and Premium ₦36,000 per month. These are the amounts Paystack charges.</p>
+          <p className="hint">The prices customers see and pay by card through Paystack, in naira. New prices apply to new payments only. Per agreement and Trial are saved in code for now — needs a database setting before an admin can change it here.</p>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="support_email" className="label">Support email</label>
@@ -231,8 +242,23 @@ export default async function AdminSubscriptionsPage({ searchParams }: { searchP
               <p className="hint">With country code, for example +234...</p>
             </div>
           </div>
-          <SubmitButton pendingText="Saving..." className="w-full sm:w-auto">Save settings</SubmitButton>
+          <SubmitButton pendingText="Saving..." className="w-full sm:w-auto">Save prices</SubmitButton>
+          <p className="text-xs text-muted">Showing the current live prices.</p>
         </form>
+        <div className="border-t border-line bg-page p-5 sm:p-6">
+          <h3 className="text-base font-semibold text-navy">What customers see</h3>
+          <ul className="mt-3 space-y-1.5 text-sm text-navy">
+            <li className="flex justify-between gap-2"><span>Trial</span><strong>₦0 · {PLAN_CONFIG.free.activeAgreements} agreements</strong></li>
+            <li className="flex justify-between gap-2"><span>Pro</span><strong>{nairaShort(ngn.pro)}/month</strong></li>
+            <li className="flex justify-between gap-2"><span>Premium</span><strong>{nairaShort(ngn.premium)}/month</strong></li>
+            <li className="flex justify-between gap-2"><span>Per agreement</span><strong>{nairaShort(PER_AGREEMENT_NGN_MINOR)}</strong></li>
+          </ul>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link href="/" className="btn-secondary">View homepage</Link>
+            <Link href="/dashboard/admin/affiliates" className="btn-secondary"><Users size={16} aria-hidden="true" /> Affiliate applications</Link>
+            <Link href="/dashboard/billing" className="btn-secondary">Billing page</Link>
+          </div>
+        </div>
       </section>
 
       <section id="requests" className="scroll-mt-4 space-y-3" aria-label="Requests">
