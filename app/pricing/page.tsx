@@ -9,7 +9,7 @@ import { SITE } from '@/lib/site';
 
 export const metadata = {
   title: 'Pricing',
-  description: 'Try 3 agreements free. Pro $9 per month, Premium $24 per month, in US dollars. Pay by card through Paystack.'
+  description: 'Try 3 agreements free. Pro ₦14,000 per month, Premium ₦36,000 per month, in naira. Pay by card through Paystack.'
 };
 
 /** Signed-in visitors see the payment instructions; administrators also see the price control. Everyone else sees neither. */
@@ -39,8 +39,8 @@ const QUESTIONS = [
   { q: 'How do I upgrade?', a: 'Open Billing and pay by card through Paystack.' },
   { q: 'When does my plan start?', a: 'Once Paystack confirms the payment.' },
   { q: 'Does it renew automatically?', a: 'No. One card payment adds one month. Pay again before it ends.' },
-  { q: 'What happens after my 3 trial agreements?', a: 'You can still view, finish and approve your existing agreements, but you cannot create new ones until you choose Pro ($9 per month), Premium ($24 per month), or pay $1.50 per agreement. Your trial does not restart.' },
-  { q: 'What happens when my plan ends?', a: 'You return to your trial being used up. Nothing is deleted, but you cannot create new agreements until you choose Pro, Premium, or pay $1.50 per agreement.' }
+  { q: 'What happens after my 3 trial agreements?', a: 'You can still view, finish and approve your existing agreements, but you cannot create new ones until you choose Pro (₦14,000 per month), Premium (₦36,000 per month), or pay ₦2,500 per agreement. Your trial does not restart.' },
+  { q: 'What happens when my plan ends?', a: 'You return to your trial being used up. Nothing is deleted, but you cannot create new agreements until you choose Pro, Premium, or pay ₦2,500 per agreement.' }
 ];
 
 export default async function PricingPage() {
@@ -51,7 +51,7 @@ export default async function PricingPage() {
       <main className="mx-auto max-w-6xl px-4 py-10 sm:py-14">
         <header className="max-w-2xl">
           <h1 className="text-3xl sm:text-4xl">Simple pricing</h1>
-          <p className="mt-3 text-muted">Try 3 agreements free. No card required. After your 3rd agreement, choose Pro, Premium, or $1.50 per agreement. Prices are in US dollars — Pro is $9 and Premium is $24 per month.</p>
+          <p className="mt-3 text-muted">Try 3 agreements free. No card required. After your 3rd agreement, choose Pro, Premium, or ₦2,500 per agreement. Prices are in naira — Pro is ₦14,000 and Premium is ₦36,000 per month.</p>
           {v.isAdmin ? (
             <Link href="/dashboard/admin/subscriptions#settings" className="btn-secondary mt-4"><ShieldCheck size={16} aria-hidden="true" /> Update prices (admin)</Link>
           ) : null}
