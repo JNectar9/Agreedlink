@@ -8,12 +8,13 @@ import { SITE } from '@/lib/site';
 import { formatDateTime } from '@/lib/time';
 import { Notice } from '@/components/Notice';
 import { PaystackCheckout } from '@/components/PaystackCheckout';
-import { type PaystackBillingExtras, type PaystackConfigExtras } from '@/lib/paystack-checkout';
+import { startPerAgreementCheckoutAction } from './paystack/actions';
+import { type AgreementCredits, type PaystackBillingExtras, type PaystackConfigExtras } from '@/lib/paystack-checkout';
 import {
   isPaidPlan, planLabel, subscriptionErrorCopy,
   type MyRequestRow, type MySubscription, type PublicConfig, type RequestStatus
 } from '@/lib/subscriptions';
-import { nairaShort, ngnPricesFromConfig } from '@/lib/pricing-format';
+import { nairaShort, ngnPricesFromConfig, perAgreementNgnFromConfig, trialAgreementsFromConfig } from '@/lib/pricing-format';
 
 export const metadata = { title: 'Billing' };
 
@@ -32,12 +33,13 @@ function RequestBadge({ status }: { status: RequestStatus }) {
 
 export default async function BillingPage({ searchParams }: { searchParams: { plan?: string; error?: string; ok?: string; qty?: string } }) {
   const { supabase, user, profile } = await requireSession();
-  const [agreements, subRes, cfgRes, reqRes, adminRes] = await Promise.all([
+  const [agreements, subRes, cfgRes, reqRes, adminRes, creditsRes] = await Promise.all([
     loadAgreements(supabase),
     supabase.rpc('my_subscription'),
     supabase.rpc('subscription_public_config'),
     supabase.from('subscription_requests').select(REQUEST_COLUMNS).order('created_at', { ascending: false }).limit(20),
-    supabase.rpc('is_admin')
+    supabase.rpc('is_admin'),
+    supabase.rpc('my_agreement_credits')
   ]);
 
   const sub = (subRes.data ?? null) as MySubscription | null;
@@ -48,6 +50,7 @@ export default async function BillingPage({ searchParams }: { searchParams: { pl
   const cardPayments = extras.paystack_payments ?? [];
   const requests = (reqRes.data ?? []) as MyRequestRow[];
   const isAdmin = adminRes.data === true;
+  const credits = ((creditsRes.data ?? { balance: 0, granted: 0, spent: 0 }) as AgreementCredits);
   const setupError = subRes.error ?? cfgRes.error ?? null;
   const ready = Boolean(sub && cfg && !setupError);
   const showCard = ready && pcfg?.paystack_enabled === true && Boolean(pcfg.ngn_prices);
@@ -58,8 +61,10 @@ export default async function BillingPage({ searchParams }: { searchParams: { pl
   const planId = sub?.effective_plan ?? 'free';
   const plan = PLAN_CONFIG[planId];
   const activeLimit = sub?.limits.active_agreements ?? plan.activeAgreements;
-  const over = active > activeLimit;
+  // Over the active limit only blocks creation when there is no purchased credit to spend.
+  const over = active > activeLimit && credits.balance <= 0;
   const preselect = isPaidPlan(searchParams.plan) ? searchParams.plan : sub?.current?.plan ?? 'pro';
+  const trialLimit = trialAgreementsFromConfig(cfgRes.data, PLAN_CONFIG.free.activeAgreements);
 
   // Prices shown here are the naira prices Paystack actually charges (kobo), from the
   // subscription config, falling back to the official ₦14,000 / ₦36,000. cfg.prices is the
@@ -67,11 +72,12 @@ export default async function BillingPage({ searchParams }: { searchParams: { pl
   const ngn = ngnPricesFromConfig(cfgRes.data);
   const price = (id: 'free' | 'pro' | 'premium') => (id === 'free' ? 0 : ngn[id]);
 
-  // Per-agreement quantity (1–5) from the page address. There is no credits system
-  // in the database, so agreement credits are always 0 for now (see the section below).
+  // Per-agreement quantity (1–5) from the page address. The price is the saved
+  // per-agreement price from the subscription config (default ₦2,500 each).
   const qtyRaw = Number(searchParams.qty);
   const qty = Number.isInteger(qtyRaw) && qtyRaw >= 1 && qtyRaw <= 5 ? qtyRaw : 1;
-  const perAgreementTotalMinor = PER_AGREEMENT_NGN_MINOR * qty;
+  const perAgreementMinor = perAgreementNgnFromConfig(cfgRes.data, PER_AGREEMENT_NGN_MINOR);
+  const perAgreementTotalMinor = perAgreementMinor * qty;
 
   const stateLabel = sub?.state === 'active' ? 'Active' : sub?.state === 'expired' ? 'Expired' : 'Trial';
   const stateCls = sub?.state === 'expired' ? 'bg-warn-bg text-warn' : 'bg-ok-bg text-ok';
@@ -102,7 +108,7 @@ export default async function BillingPage({ searchParams }: { searchParams: { pl
           <div className="rounded-2xl border border-line bg-page p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted">Price</p>
             <p className="mt-1 text-xl font-bold text-navy">{planId === 'free' ? '₦0' : nairaShort(price(planId))}<span className="text-sm font-medium text-muted">{planId === 'free' ? '' : '/month'}</span></p>
-            {planId !== 'free' ? <p className="text-xs text-muted">Billed in naira</p> : <p className="text-xs text-muted">3 trial agreements in total</p>}
+            {planId === 'free' ? <p className="text-xs text-muted">{trialLimit} trial agreements in total</p> : <p className="text-xs text-muted">Billed in naira</p>}
           </div>
           <div className="rounded-2xl border border-line bg-page p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted">{sub?.current ? 'Paid access until' : 'Access until'}</p>
@@ -120,16 +126,16 @@ export default async function BillingPage({ searchParams }: { searchParams: { pl
           </div>
         </div>
         {planId === 'free' ? (
-          <p className="mt-3 text-sm text-navy">Trial: you have used {trialUsed} of 3 trial agreements. {trialUsed >= 3 ? 'Your trial is used up — choose Pro, Premium, or ₦2,500 per agreement to create more agreements.' : trialUsed === 2 ? 'This is your last free agreement after this one — after your 3rd agreement, choose Pro, Premium, or ₦2,500 per agreement.' : 'After your 3rd agreement, choose Pro, Premium, or ₦2,500 per agreement.'}</p>
+          <p className="mt-3 text-sm text-navy">Trial: you have used {trialUsed} of {trialLimit} trial agreements. {trialUsed >= trialLimit ? <>Your trial is used up — choose Pro, Premium, or {nairaShort(perAgreementMinor)} per agreement to create more agreements.</> : trialUsed === trialLimit - 1 ? <>One trial agreement left — after it, choose Pro, Premium, or {nairaShort(perAgreementMinor)} per agreement.</> : <>After your {trialLimit} trial agreements, choose Pro, Premium, or {nairaShort(perAgreementMinor)} per agreement.</>}</p>
         ) : null}
         {sub?.state === 'expired' && sub.last_expired_at ? (
-          <p className="mt-3 text-sm text-warn">Your paid plan ended on {formatDateTime(sub.last_expired_at, tz)}. Your trial is used up. Your records are kept. Choose Pro, Premium, or ₦2,500 per agreement to create more agreements.</p>
+          <p className="mt-3 text-sm text-warn">Your paid plan ended on {formatDateTime(sub.last_expired_at, tz)}. Your trial is used up. Your records are kept. Choose Pro, Premium, or {nairaShort(perAgreementMinor)} per agreement to create more agreements.</p>
         ) : null}
 
         <div className="mt-4 h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={activeLimit} aria-valuenow={Math.min(active, activeLimit)} aria-label="Active agreements used">
           <div className={`h-full rounded-full ${over ? 'bg-bad' : 'bg-brand'}`} style={{ width: `${Math.min(100, (active / Math.max(1, activeLimit)) * 100)}%` }} />
         </div>
-        <p className="mt-2 text-xs text-muted">Active agreements are drafts, awaiting approval or approved. Completed, declined, expired and cancelled agreements stay in your history and do not count. Saved templates: {sub?.limits.saved_templates ?? '-'}.</p>
+        <p className="mt-2 text-xs text-muted">Active agreements are drafts, awaiting approval or approved. Completed, declined, expired and cancelled agreements stay in your history and do not count toward the active limit. A purchased agreement credit lets you create one more agreement after your trial is used up. Saved templates: {sub?.limits.saved_templates ?? '-'}.</p>
         {over ? <p role="alert" className="mt-3 text-sm text-bad">You are over this plan&apos;s limit. Nothing was deleted, but you cannot create new agreements until you are under it.</p> : null}
 
         {sub?.latest_request?.status === 'pending' ? (
@@ -140,7 +146,7 @@ export default async function BillingPage({ searchParams }: { searchParams: { pl
       <section aria-label="Plans" className="space-y-3">
         <div>
           <h2 className="text-lg">Plans</h2>
-          <p className="text-sm text-muted">Trial is ₦0 for 3 agreements. Pro is ₦14,000 and Premium is ₦36,000 per month. Prices are in naira. Or pay ₦2,500 per agreement.</p>
+          <p className="text-sm text-muted">Trial is ₦0 for {trialLimit} agreements. Pro is ₦14,000 and Premium is ₦36,000 per month. Prices are in naira. Or pay {nairaShort(perAgreementMinor)} per agreement.</p>
         </div>
         <PricingPlans
           mode="billing"
@@ -154,7 +160,7 @@ export default async function BillingPage({ searchParams }: { searchParams: { pl
       <section id="per-agreement" aria-label="Pay per agreement" className="card scroll-mt-20 space-y-3">
         <h2 className="text-lg">Pay per agreement</h2>
         <p className="text-sm text-muted">No subscription. One payment. One full agreement. Everything included.</p>
-        <p className="text-sm text-navy">Agreement credits: <strong>0</strong> <span className="text-muted">— there is no credits system yet, so this is always 0 for now.</span></p>
+        <p className="text-sm text-navy">Agreement credits: <strong>{credits.balance}</strong> {credits.balance === 1 ? 'credit' : 'credits'} <span className="text-muted">— one credit creates one agreement after your trial is used up. Credits never expire.</span></p>
         <form method="get" action="/dashboard/billing#per-agreement" className="flex flex-wrap items-end gap-2">
           <div>
             <label htmlFor="qty" className="label">Agreements</label>
@@ -164,11 +170,13 @@ export default async function BillingPage({ searchParams }: { searchParams: { pl
           </div>
           <button className="btn-secondary">Update total</button>
         </form>
-        <p className="text-sm text-navy">{qty} × agreement {nairaShort(PER_AGREEMENT_NGN_MINOR)}</p>
+        <p className="text-sm text-navy">{qty} × agreement {nairaShort(perAgreementMinor)}</p>
         <p className="text-base font-bold text-navy">Total today {nairaShort(perAgreementTotalMinor)}</p>
-        <button type="button" disabled className="btn-primary w-full opacity-60">Pay {nairaShort(perAgreementTotalMinor)} with card</button>
-        <p role="status" className="rounded-lg border border-warn/30 bg-warn-bg p-3 text-sm text-warn">Per-agreement checkout is not connected yet — this button does not take a payment until the checkout is built.</p>
-        <p className="text-xs text-muted">Secure card payment through Paystack. Credits never expire.</p>
+        <form action={startPerAgreementCheckoutAction}>
+          <input type="hidden" name="qty" value={qty} />
+          <button type="submit" className="btn-primary w-full">Pay {nairaShort(perAgreementTotalMinor)} with card</button>
+        </form>
+        <p className="text-xs text-muted">Secure card payment through Paystack. Credits are added only after Paystack confirms the payment. Credits never expire.</p>
       </section>
 
       {showCard && pcfg?.ngn_prices ? (
@@ -207,11 +215,29 @@ export default async function BillingPage({ searchParams }: { searchParams: { pl
         <section className="card" aria-label="Card payments">
           <h2 className="text-lg">Card payments</h2>
           <ul className="mt-3 divide-y divide-dashed divide-line">
-            {cardPayments.map((p, i) => (
+            {cardPayments.filter((p) => p.plan === 'pro' || p.plan === 'premium').map((p, i) => (
               <li key={`${p.paid_at}-${i}`} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
                 <div>
                   <p className="font-semibold text-navy">{planLabel(p.plan)} — paid by card (Paystack)</p>
                   <p className="text-xs text-muted">Paid {formatDateTime(p.paid_at, tz)}. Covers {formatDateTime(p.period_start, tz)} to {formatDateTime(p.period_end, tz)}</p>
+                </div>
+                <span className="rounded-full bg-ok-bg px-2.5 py-1 text-xs font-semibold text-ok">Paid</span>
+              </li>
+            ))}
+            {cardPayments.filter((p) => p.plan === 'per_agreement').map((p, i) => (
+              <li key={`credit-${p.paid_at}-${i}`} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                <div>
+                  <p className="font-semibold text-navy">Agreement credit — paid by card (Paystack)</p>
+                  <p className="text-xs text-muted">Paid {formatDateTime(p.paid_at, tz)} · {formatMinorSafe(p.amount_minor, p.currency)}. Credits never expire.</p>
+                </div>
+                <span className="rounded-full bg-ok-bg px-2.5 py-1 text-xs font-semibold text-ok">Paid</span>
+              </li>
+            ))}
+            {cardPayments.filter((p) => (p.plan as string) === 'deposit').map((p, i) => (
+              <li key={`deposit-${p.paid_at}-${i}`} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                <div>
+                  <p className="font-semibold text-navy">Client deposit — paid by card (Paystack)</p>
+                  <p className="text-xs text-muted">Paid {formatDateTime(p.paid_at, tz)} · {formatMinorSafe(p.amount_minor, p.currency)}. This is your client&apos;s money for their agreement, not a plan payment.</p>
                 </div>
                 <span className="rounded-full bg-ok-bg px-2.5 py-1 text-xs font-semibold text-ok">Paid</span>
               </li>
