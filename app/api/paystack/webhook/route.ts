@@ -60,6 +60,13 @@ async function handleReversal(db: Db, event: { data?: unknown }, eventType: stri
     if (error.code === '42883' || error.code === 'PGRST202') return await finishEvent(db, eventKey, 'failed', 200, 'affiliate: run migration 20261109_affiliate_net_commission.sql');
     return await finishEvent(db, eventKey, 'failed', 500, error.message);
   }
+  // A processed refund also confirms a deposit refund AgreedLink requested:
+  // Paystack processed it even if our own refund API call timed out. This is
+  // safe to repeat and never creates a second refund — confirm_deposit_refund
+  // only marks a row that is not already 'refunded'.
+  if (eventType === 'refund.processed') {
+    await db.rpc('confirm_deposit_refund', { p_transaction_reference: txRef });
+  }
   return await finishEvent(db, eventKey, 'processed', 200);
 }
 
@@ -147,12 +154,22 @@ export async function POST(req: NextRequest) {
       return await finish('failed', 500, rpcError.message);
     }
 
-    if (outcome === 'activated' || outcome === 'already_processed') {
-      // 7. Affiliate commission. Runs for 'already_processed' too, because the payment page may have activated the plan first.
-      //    The database keeps one commission per payment reference, so repeating this never pays twice.
-      const commission = await recordAffiliateCommission(db, d);
-      if (commission.retry) return await finish('failed', 500, commission.note);
-      if (commission.note) return await finish('failed', 200, commission.note); // plan is active; a person must look at the commission
+    if (outcome === 'activated' || outcome === 'already_processed' || outcome === 'credits_granted' || outcome === 'deposit_recorded') {
+      // 7. Affiliate commission, only for subscription plans (pro/premium). A deposit is
+      //    the client's money for the freelancer, not AgreedLink revenue, and a
+      //    per-agreement credit is not a subscription sale, so no commission is recorded
+      //    for either. Runs for 'already_processed' too, because the payment page may
+      //    have activated the plan first. The database keeps one commission per payment
+      //    reference, so repeating this never pays twice.
+      if (outcome === 'activated' || outcome === 'already_processed') {
+        const { data: txRow } = await db.from('paystack_transactions').select('plan').eq('reference', reference).maybeSingle();
+        const txPlan = (txRow as { plan?: string } | null)?.plan;
+        if (txPlan === 'pro' || txPlan === 'premium') {
+          const commission = await recordAffiliateCommission(db, d);
+          if (commission.retry) return await finish('failed', 500, commission.note);
+          if (commission.note) return await finish('failed', 200, commission.note); // plan is active; a person must look at the commission
+        }
+      }
       return await finish('processed', 200);
     }
     // These need a person to look at them. Retrying cannot fix them, so acknowledge.
