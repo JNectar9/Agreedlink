@@ -13,11 +13,21 @@ export const PLAN_ORDER: PlanId[] = ['free', 'pro', 'premium'];
 
 /**
  * One agreement bought on its own, in minor units (kobo): ₦2,500.
- * No credits system and no per-agreement checkout exist yet — this is the agreed
- * price shown on the Billing page and in the admin price preview. The amount is
- * naira only, the same amount Paystack would charge once checkout is built.
+ * This is the fallback price shown when the database has no saved price yet.
+ * The real price lives in subscription_config (price_per_agreement_ngn_minor) and is
+ * what Paystack charges; an admin can change it in Admin → Update prices.
+ * One payment grants agreement credits (see my_agreement_credits); credits never expire.
  */
 export const PER_AGREEMENT_NGN_MINOR = 250000;
+
+/**
+ * Fee for one revision beyond the included count, in minor units (kobo): ₦5,000.
+ * This is only the FALLBACK. The real value lives in subscription_config
+ * (price_extra_revision_ngn_minor) and is changed in Admin → Update prices.
+ * It applies only to naira agreements: a naira fee cannot be added to a
+ * dollar/pound total without an exchange rate, and none is ever invented.
+ */
+export const EXTRA_REVISION_NGN_MINOR = 500000;
 
 export const PLAN_CONFIG: Record<PlanId, PlanConfig> = {
   free: {
