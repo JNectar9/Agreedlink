@@ -57,6 +57,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: { e
         <div>
           <label htmlFor="phone" className="label">Phone number (optional)</label>
           <input id="phone" name="phone" type="tel" defaultValue={profile.phone ?? ''} maxLength={30} autoComplete="tel" className="input" />
+          <p className="hint">Include country code (e.g. +234...)</p>
         </div>
 
         <div className="border-t border-line pt-4">
@@ -91,6 +92,20 @@ export default async function SettingsPage({ searchParams }: { searchParams: { e
         </div>
         <TimezoneField defaultValue={profile.timezone} zones={zoneList} />
         <CurrencyField id="default_currency" name="default_currency" label="Default currency" defaultValue={profile.default_currency} currencies={currencyOptions()} detectUserCurrency hint="Used for new agreements only. Each agreement keeps the currency it was created in, and AgreedLink never converts amounts." />
+
+        <div className="border-t border-line pt-4">
+          <h2 className="text-lg">WhatsApp notifications</h2>
+          <p className="hint">WhatsApp messages come only after you opt in here. AgreedLink never messages you on WhatsApp without this.</p>
+        </div>
+        <div>
+          <label htmlFor="whatsapp_phone" className="label">WhatsApp number (optional)</label>
+          <input id="whatsapp_phone" name="whatsapp_phone" type="tel" defaultValue={profile.whatsapp_phone ?? ''} maxLength={30} autoComplete="tel" className="input" />
+          <p className="hint">Include country code (e.g. +234...)</p>
+        </div>
+        <label htmlFor="whatsapp_opt_in" className="flex cursor-pointer items-start gap-2 text-sm text-navy">
+          <input id="whatsapp_opt_in" name="whatsapp_opt_in" type="checkbox" defaultChecked={profile.whatsapp_opt_in === true} className="mt-0.5 h-5 w-5 shrink-0 accent-[#1769FF]" />
+          <span>Send me AgreedLink updates on WhatsApp</span>
+        </label>
 
         <div className="sticky bottom-[68px] z-10 -mx-5 border-t border-line bg-white/95 p-3 backdrop-blur sm:-mx-6 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
           <SubmitButton pendingText="Saving…" className="w-full md:w-auto">Save settings</SubmitButton>
