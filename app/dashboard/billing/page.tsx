@@ -10,9 +10,10 @@ import { Notice } from '@/components/Notice';
 import { PaystackCheckout } from '@/components/PaystackCheckout';
 import { type PaystackBillingExtras, type PaystackConfigExtras } from '@/lib/paystack-checkout';
 import {
-  isPaidPlan, planLabel, subscriptionErrorCopy, usdShort,
+  isPaidPlan, planLabel, subscriptionErrorCopy,
   type MyRequestRow, type MySubscription, type PublicConfig, type RequestStatus
 } from '@/lib/subscriptions';
+import { nairaShort, ngnPricesFromConfig } from '@/lib/pricing-format';
 
 export const metadata = { title: 'Billing' };
 
@@ -60,7 +61,11 @@ export default async function BillingPage({ searchParams }: { searchParams: { pl
   const over = active > activeLimit;
   const preselect = isPaidPlan(searchParams.plan) ? searchParams.plan : sub?.current?.plan ?? 'pro';
 
-  const price = (id: 'free' | 'pro' | 'premium') => cfg?.prices[id] ?? PLAN_CONFIG[id].usdPerMonth * 100;
+  // Prices shown here are the naira prices Paystack actually charges (kobo), from the
+  // subscription config, falling back to the official ₦14,000 / ₦36,000. cfg.prices is the
+  // old USD display config and is no longer used for what customers see or pay.
+  const ngn = ngnPricesFromConfig(cfgRes.data);
+  const price = (id: 'free' | 'pro' | 'premium') => (id === 'free' ? 0 : ngn[id]);
 
   const stateLabel = sub?.state === 'active' ? 'Active' : sub?.state === 'expired' ? 'Expired' : 'Trial';
   const stateCls = sub?.state === 'expired' ? 'bg-warn-bg text-warn' : 'bg-ok-bg text-ok';
@@ -69,7 +74,7 @@ export default async function BillingPage({ searchParams }: { searchParams: { pl
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl sm:text-3xl">Billing</h1>
-          <p className="mt-1 text-sm text-muted">Your plan, payments and history — prices in US dollars, paid by card through Paystack.</p>
+          <p className="mt-1 text-sm text-muted">Your plan, payments and history — prices in naira, paid by card through Paystack.</p>
         </div>
         {isAdmin ? (
           <div className="flex flex-wrap gap-2">
@@ -90,8 +95,8 @@ export default async function BillingPage({ searchParams }: { searchParams: { pl
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl border border-line bg-page p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted">Price</p>
-            <p className="mt-1 text-xl font-bold text-navy">{planId === 'free' ? '$0' : usdShort(price(planId))}<span className="text-sm font-medium text-muted">{planId === 'free' ? '' : '/month'}</span></p>
-            {planId !== 'free' ? <p className="text-xs text-muted">Billed in US dollars</p> : <p className="text-xs text-muted">3 trial agreements in total</p>}
+            <p className="mt-1 text-xl font-bold text-navy">{planId === 'free' ? '₦0' : nairaShort(price(planId))}<span className="text-sm font-medium text-muted">{planId === 'free' ? '' : '/month'}</span></p>
+            {planId !== 'free' ? <p className="text-xs text-muted">Billed in naira</p> : <p className="text-xs text-muted">3 trial agreements in total</p>}
           </div>
           <div className="rounded-2xl border border-line bg-page p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted">{sub?.current ? 'Paid access until' : 'Access until'}</p>
@@ -109,10 +114,10 @@ export default async function BillingPage({ searchParams }: { searchParams: { pl
           </div>
         </div>
         {planId === 'free' ? (
-          <p className="mt-3 text-sm text-navy">Trial: you have used {trialUsed} of 3 trial agreements. {trialUsed >= 3 ? 'Your trial is used up — choose Pro, Premium, or $1.50 per agreement to create more agreements.' : trialUsed === 2 ? 'This is your last free agreement after this one — after your 3rd agreement, choose Pro, Premium, or $1.50 per agreement.' : 'After your 3rd agreement, choose Pro, Premium, or $1.50 per agreement.'}</p>
+          <p className="mt-3 text-sm text-navy">Trial: you have used {trialUsed} of 3 trial agreements. {trialUsed >= 3 ? 'Your trial is used up — choose Pro, Premium, or ₦2,500 per agreement to create more agreements.' : trialUsed === 2 ? 'This is your last free agreement after this one — after your 3rd agreement, choose Pro, Premium, or ₦2,500 per agreement.' : 'After your 3rd agreement, choose Pro, Premium, or ₦2,500 per agreement.'}</p>
         ) : null}
         {sub?.state === 'expired' && sub.last_expired_at ? (
-          <p className="mt-3 text-sm text-warn">Your paid plan ended on {formatDateTime(sub.last_expired_at, tz)}. Your trial is used up. Your records are kept. Choose Pro, Premium, or $1.50 per agreement to create more agreements.</p>
+          <p className="mt-3 text-sm text-warn">Your paid plan ended on {formatDateTime(sub.last_expired_at, tz)}. Your trial is used up. Your records are kept. Choose Pro, Premium, or ₦2,500 per agreement to create more agreements.</p>
         ) : null}
 
         <div className="mt-4 h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={activeLimit} aria-valuenow={Math.min(active, activeLimit)} aria-label="Active agreements used">
@@ -129,7 +134,7 @@ export default async function BillingPage({ searchParams }: { searchParams: { pl
       <section aria-label="Plans" className="space-y-3">
         <div>
           <h2 className="text-lg">Plans</h2>
-          <p className="text-sm text-muted">Trial is $0 for 3 agreements. Pro is $9 and Premium is $24 per month. Prices are in US dollars. Or pay $1.50 per agreement.</p>
+          <p className="text-sm text-muted">Trial is ₦0 for 3 agreements. Pro is ₦14,000 and Premium is ₦36,000 per month. Prices are in naira. Or pay ₦2,500 per agreement.</p>
         </div>
         <PricingPlans
           mode="billing"
@@ -137,12 +142,12 @@ export default async function BillingPage({ searchParams }: { searchParams: { pl
           prices={{ free: price('free'), pro: price('pro'), premium: price('premium') }}
           limits={{ free: cfg?.limits?.free?.active_agreements, pro: cfg?.limits?.pro?.active_agreements, premium: cfg?.limits?.premium?.active_agreements }}
         />
-        <p className="text-xs text-muted">When a paid plan ends, your trial does not restart. Nothing is deleted. You can still view and finish agreements, but not create new ones until you choose Pro, Premium, or pay $1.50 per agreement.</p>
+        <p className="text-xs text-muted">When a paid plan ends, your trial does not restart. Nothing is deleted. You can still view and finish agreements, but not create new ones until you choose Pro, Premium, or pay ₦2,500 per agreement.</p>
       </section>
 
       {showCard && pcfg?.ngn_prices ? (
         <PaystackCheckout
-          usdPrices={{ pro: price('pro'), premium: price('premium') }}
+          ngnPrices={{ pro: price('pro'), premium: price('premium') }}
           preselect={preselect}
           blockedByManual={Boolean(sub?.current)}
           activePaystackPlan={cardPlan?.plan ?? null}
@@ -160,7 +165,7 @@ export default async function BillingPage({ searchParams }: { searchParams: { pl
             {requests.map((r) => (
               <li key={r.id} className="space-y-1 py-3 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-semibold text-navy">{planLabel(r.requested_plan)}, {r.months} month{r.months === 1 ? '' : 's'}{r.expected_amount_minor != null && r.currency === 'USD' ? ` - ${formatMinorSafe(r.expected_amount_minor, r.currency)}` : ''}</p>
+                  <p className="font-semibold text-navy">{planLabel(r.requested_plan)}, {r.months} month{r.months === 1 ? '' : 's'}{r.expected_amount_minor != null ? ` - ${formatMinorSafe(r.expected_amount_minor, r.currency)}` : ''}</p>
                   <RequestBadge status={r.status} />
                 </div>
                 <p className="text-xs text-muted">Sent {formatDateTime(r.created_at, tz)}{r.reviewed_at ? `. Decided ${formatDateTime(r.reviewed_at, tz)}` : ''}. Payment transaction ID: {r.payment_reference || 'none'}</p>
@@ -197,7 +202,7 @@ export default async function BillingPage({ searchParams }: { searchParams: { pl
               <li key={`${h.starts_at}-${i}`} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
                 <div>
                   <p className="font-semibold text-navy">{planLabel(h.plan)} {h.kind === 'complimentary' ? '(complimentary)' : ''}</p>
-                  <p className="text-xs text-muted">{formatDateTime(h.starts_at, tz)} to {formatDateTime(h.expires_at, tz)}{h.kind === 'payment' ? (h.currency === 'USD' ? `. Paid ${formatMinorSafe(h.amount_minor, h.currency)}` : '. Paid') : ''}</p>
+                  <p className="text-xs text-muted">{formatDateTime(h.starts_at, tz)} to {formatDateTime(h.expires_at, tz)}{h.kind === 'payment' ? `. Paid ${formatMinorSafe(h.amount_minor, h.currency)}` : ''}</p>
                 </div>
                 <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${h.status === 'cancelled' ? 'bg-bad-bg text-bad' : new Date(h.expires_at) > new Date() ? 'bg-ok-bg text-ok' : 'bg-slate-100 text-slate-700'}`}>
                   {h.status === 'cancelled' ? 'Cancelled' : new Date(h.expires_at) > new Date() ? 'Active' : 'Ended'}
