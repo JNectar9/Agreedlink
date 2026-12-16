@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import type { Result } from './validation';
+import { SUPPORT_CATEGORIES, isSupportCategory } from './support';
 
 const contactSchema = z.object({
   name: z.string().trim().min(1, 'Enter your name.').max(100),
   email: z.string().trim().email('Enter a valid email address.').max(254),
-  subject: z.string().trim().max(150).optional().default(''),
+  category: z.string().trim().default('general'),
+  subject: z.string().trim().min(2, 'Add a short subject.').max(150),
   message: z.string().trim().min(10, 'Write at least 10 characters.').max(3000)
 });
 
@@ -16,8 +18,13 @@ export function parseContactForm(input: Record<string, unknown>): Result<{ data:
     const issue = parsed.error.issues[0];
     return { ok: false, error: `${String(issue.path[0] ?? 'form').replace(/_/g, ' ')}: ${issue.message}` };
   }
+  if (!isSupportCategory(parsed.data.category)) {
+    return { ok: false, error: 'category: Choose an inquiry category.' };
+  }
   return { ok: true, data: parsed.data };
 }
+
+export { SUPPORT_CATEGORIES };
 
 /**
  * Cheap spam signals. A hidden field must stay empty (bots fill every field) and the form must
