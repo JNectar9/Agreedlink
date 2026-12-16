@@ -99,10 +99,8 @@ export type ExampleAgreement = {
  * never computed from exchange rates and never converted. Do not add live pricing here.
  */
 export const EXAMPLE_AGREEMENTS: ExampleAgreement[] = [
-  { country: 'Nigeria', currency: 'NGN', project: 'Website redesign', price: '₦450,000', deposit: '₦225,000', revisions: '2', change: '+₦100,000', newTotal: '₦550,000' },
   { country: 'USA', currency: 'USD', project: 'Logo + website', price: '$1,000', deposit: '$500', revisions: '2', change: '+$200', newTotal: '$1,200' },
   { country: 'UK', currency: 'GBP', project: 'Company branding', price: '£2,500', deposit: '£1,250', revisions: '3', change: '+£400', newTotal: '£2,900' },
-  { country: 'Ghana', currency: 'GHS', project: 'Ankara outfit set', price: 'GH₵6,000', deposit: 'GH₵3,000', revisions: '1', change: '+GH₵800', newTotal: 'GH₵6,800' },
   { country: 'Kenya', currency: 'KES', project: 'Product photography', price: 'KSh 85,000', deposit: 'KSh 42,500', revisions: '2', change: '+KSh 15,000', newTotal: 'KSh 100,000' },
   { country: 'India', currency: 'INR', project: 'Mobile app design', price: '₹45,000', deposit: '₹22,500', revisions: '2', change: '+₹8,000', newTotal: '₹53,000' }
 ];
