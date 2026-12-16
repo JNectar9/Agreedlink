@@ -28,6 +28,12 @@ export type Profile = {
   whatsapp_phone?: string;
   /** When the user last switched WhatsApp notifications on (migration 20261116). */
   whatsapp_opted_in_at?: string | null;
+  /** Direct payouts (migration 20261121). Empty means no bank payout set up yet. */
+  paystack_subaccount_code?: string;
+  payout_bank_name?: string;
+  payout_account_last4?: string;
+  payout_currency?: string;
+  payout_verified_at?: string | null;
 };
 
 export type AgreementRow = {
