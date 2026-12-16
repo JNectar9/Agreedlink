@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { parseStep1, parseStep2, parseStep3, parseStep4 } from '@/lib/onboarding';
 import { getAcceptanceStatus, recordCurrentAcceptance, recordMarketingConsent } from '@/lib/legal-consent';
 import { isValidTimeZone } from '@/lib/time';
-import { isCurrencyCode } from '@/lib/money';
+import { isPaystackCurrency } from '@/lib/money';
 
 function go(step: number, kind: 'error' | 'ok', message: string): never {
   redirect(`/onboarding?step=${step}&${kind}=${encodeURIComponent(message)}`);
@@ -75,7 +75,7 @@ export async function saveOnboardingStepAction(step: number, formData: FormData)
   if (step === 4) {
     const parsed = parseStep4(input);
     if (!parsed.ok) go(4, 'error', parsed.error);
-    if (!isCurrencyCode(parsed.data.currency)) go(4, 'error', 'Choose a valid currency from the list.');
+    if (!isPaystackCurrency(parsed.data.currency)) go(4, 'error', 'Choose a currency Paystack supports: NGN, USD, GHS, KES or ZAR.');
     const { error } = await supabase
       .from('profiles')
       .update({ default_currency: parsed.data.currency, onboarding_step: 4 })
