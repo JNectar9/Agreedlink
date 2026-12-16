@@ -35,8 +35,10 @@ export function SiteFooter() {
           <li className="font-semibold text-white">Company</li>
           <li><Link className={a} href="/about">About</Link></li>
           <li><Link className={a} href="/contact">Contact us</Link></li>
+          <li><Link className={a} href="/faqs">FAQs</Link></li>
           <li><Link className={a} href="/privacy">Privacy Policy</Link></li>
           <li><Link className={a} href="/terms">Terms of Service</Link></li>
+          <li><Link className={a} href="/cookies">Cookie Policy</Link></li>
         </ul>
       </div>
       <div className="border-t border-white/10">
