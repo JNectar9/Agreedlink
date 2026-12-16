@@ -8,6 +8,12 @@ describe('parseContactForm', () => {
     expect(parseContactForm(valid).ok).toBe(true);
   });
 
+  it('accepts a valid WhatsApp number, and rejects one without a country code or with bad characters', () => {
+    expect(parseContactForm({ ...valid, phone: '+234 802 986 4569' }).ok).toBe(true);
+    expect(parseContactForm({ ...valid, phone: '08029864569' }).ok).toBe(false);
+    expect(parseContactForm({ ...valid, phone: '+23480abc' }).ok).toBe(false);
+  });
+
   it('rejects missing, short, or malformed fields', () => {
     expect(parseContactForm({ ...valid, name: '  ' }).ok).toBe(false);
     expect(parseContactForm({ ...valid, email: 'nope' }).ok).toBe(false);
