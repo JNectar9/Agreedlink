@@ -150,6 +150,7 @@ export async function updateSettingsAction(formData: FormData) {
   const text = (name: string) => String(formData.get(name) ?? '').trim();
   const displayName = text('display_name');
   const businessName = text('business_name');
+  const country = text('country');
   const timezone = String(formData.get('timezone') ?? 'UTC');
   const currency = String(formData.get('default_currency') ?? 'USD');
   const businessEmail = text('business_email');
@@ -161,6 +162,7 @@ export async function updateSettingsAction(formData: FormData) {
   if (phone === null) fail('Enter your phone number with its country code, for example +234...');
 
   if (displayName.length > 120 || businessName.length > 120) fail('Names must be 120 characters or fewer.');
+  if (country.length > 120) fail('Country must be 120 characters or fewer.');
   if (!isValidTimeZone(timezone)) fail('Choose a valid time zone.');
   if (!isPaystackCurrency(currency)) fail('Choose a currency Paystack supports: NGN, USD, GHS, KES or ZAR.');
   if (businessEmail && (!/^\S+@\S+\.\S+$/.test(businessEmail) || businessEmail.length > 254)) fail('Enter a valid business email or leave it empty.');
@@ -179,6 +181,7 @@ export async function updateSettingsAction(formData: FormData) {
     .update({
       display_name: displayName,
       business_name: businessName,
+      country: country || null,
       timezone,
       default_currency: currency,
       business_email: businessEmail,
@@ -306,10 +309,10 @@ export async function cancelAgreementAction(agreementId: string) {
   // this is the server call to Paystack that actually sends it.
   const outcome = await processPendingDepositRefund(agreementId);
   if (outcome.status === 'refunded' || outcome.status === 'already_refunded') {
-    go(agreementPath(agreementId), 'ok', 'Agreement cancelled. The deposit was refunded to the client\u2019s card.');
+    go(agreementPath(agreementId), 'ok', 'Agreement cancelled. The deposit was refunded to the client’s card.');
   }
   if (outcome.status === 'processing') {
-    go(agreementPath(agreementId), 'ok', 'Agreement cancelled. The deposit refund is on its way back to the client\u2019s card — Paystack confirms it when it lands.');
+    go(agreementPath(agreementId), 'ok', 'Agreement cancelled. The deposit refund is on its way back to the client’s card — Paystack confirms it when it lands.');
   }
   if (outcome.status === 'failed') {
     go(agreementPath(agreementId), 'ok', 'Agreement cancelled. Refund failed — do it manually in Paystack. The customer link has stopped working.');
@@ -325,10 +328,10 @@ export async function retryDepositRefundAction(agreementId: string) {
   if (error || reset !== true) go(agreementPath(agreementId), 'error', 'That refund cannot be retried. Refund it manually in Paystack.');
   const outcome = await processPendingDepositRefund(agreementId);
   if (outcome.status === 'refunded' || outcome.status === 'already_refunded') {
-    go(agreementPath(agreementId), 'ok', 'The deposit was refunded to the client\u2019s card.');
+    go(agreementPath(agreementId), 'ok', 'The deposit was refunded to the client’s card.');
   }
   if (outcome.status === 'processing') {
-    go(agreementPath(agreementId), 'ok', 'The deposit refund is on its way back to the client\u2019s card — Paystack confirms it when it lands.');
+    go(agreementPath(agreementId), 'ok', 'The deposit refund is on its way back to the client’s card — Paystack confirms it when it lands.');
   }
   go(agreementPath(agreementId), 'error', 'Refund failed — do it manually in Paystack.');
 }
