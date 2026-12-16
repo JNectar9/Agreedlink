@@ -26,7 +26,7 @@ describe('checkout helpers', () => {
     expect(formatNgn(3600000)).toContain('36,000');
   });
   it('turns database errors into plain words and hides details', () => {
-    expect(checkoutErrorCopy({ message: 'manual_subscription_active' })).toContain('bank transfer');
+    expect(checkoutErrorCopy({ message: 'manual_subscription_active' })).toContain('Card payment opens when it ends');
     expect(checkoutErrorCopy({ message: 'paystack_disabled' })).toContain('not available');
     expect(checkoutErrorCopy({ message: 'active_subscription_exists' })).toContain('different tier');
     expect(checkoutErrorCopy({ code: 'PGRST202' })).toContain('not set up');
@@ -43,6 +43,15 @@ describe('initializePaystackTransaction', () => {
     const spy = (async (_url: unknown, init?: RequestInit) => { sent = JSON.parse(String(init?.body)); return new Response(JSON.stringify(good), { status: 200 }); }) as unknown as typeof fetch;
     await initializePaystackTransaction(args, spy);
     expect(sent).toMatchObject({ amount: 1400000, currency: 'NGN', reference: 'agl_1234567890ab', callback_url: args.callbackUrl });
+  });
+  it('passes a deposit subaccount and bearer through, and leaves them out when not set', async () => {
+    let sent: { subaccount?: string; bearer?: string } = {};
+    const spy = (async (_url: unknown, init?: RequestInit) => { sent = JSON.parse(String(init?.body)); return new Response(JSON.stringify(good), { status: 200 }); }) as unknown as typeof fetch;
+    await initializePaystackTransaction({ ...args, subaccount: 'ACCT_abc123', bearer: 'subaccount' }, spy);
+    expect(sent).toMatchObject({ subaccount: 'ACCT_abc123', bearer: 'subaccount' });
+    await initializePaystackTransaction(args, spy);
+    expect(sent).not.toHaveProperty('subaccount');
+    expect(sent).not.toHaveProperty('bearer');
   });
   it('refuses unexpected answers', async () => {
     expect((await initializePaystackTransaction(args, respond(500, {}))).ok).toBe(false);
