@@ -1,16 +1,25 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { Bell, ChevronRight, LogOut, Search } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { DashboardNav } from '@/components/DashboardNav';
 import { requireSession } from '@/lib/data';
 import { Avatar } from '@/components/Avatar';
 import { signedAvatarUrl } from '@/lib/avatar';
+import { getAcceptanceStatus } from '@/lib/legal-consent';
 import { signOutAction } from '@/app/auth/actions';
 
 export const dynamic = 'force-dynamic';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { supabase, profile } = await requireSession();
+  // Onboarding + Terms gate: nobody reaches the dashboard without a recorded
+  // Terms acceptance (email sign-up records it on the form; OAuth users
+  // record it on onboarding Step 1) and a finished onboarding. Existing
+  // users who accepted the old Terms checkbox count as accepted.
+  const acceptance = await getAcceptanceStatus(profile.id);
+  if (!acceptance.terms) redirect('/onboarding?step=1');
+  if (!profile.onboarding_completed_at) redirect('/onboarding');
   const { count } = await supabase.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null);
   const unread = count ?? 0;
   const { data: adminFlag } = await supabase.rpc('is_admin');
