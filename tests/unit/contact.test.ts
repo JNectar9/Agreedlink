@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkSpamSignals, parseContactForm } from '@/lib/contact';
 
-const valid = { name: 'Ada', email: 'ada@example.com', subject: '', message: 'Hello, I have a question.' };
+const valid = { name: 'Ada', email: 'ada@example.com', category: 'general', subject: 'Help with my agreement', message: 'Hello, I have a question.' };
 
 describe('parseContactForm', () => {
   it('accepts a valid message', () => {
@@ -11,6 +11,8 @@ describe('parseContactForm', () => {
   it('rejects missing, short, or malformed fields', () => {
     expect(parseContactForm({ ...valid, name: '  ' }).ok).toBe(false);
     expect(parseContactForm({ ...valid, email: 'nope' }).ok).toBe(false);
+    expect(parseContactForm({ ...valid, subject: 'x' }).ok).toBe(false);
+    expect(parseContactForm({ ...valid, category: 'not-a-category' }).ok).toBe(false);
     expect(parseContactForm({ ...valid, message: 'short' }).ok).toBe(false);
     expect(parseContactForm({ ...valid, message: 'x'.repeat(3001) }).ok).toBe(false);
   });
