@@ -24,7 +24,7 @@ export default function SignInPage({ searchParams }: { searchParams: { error?: s
       </form>
       <p className="text-sm"><Link href="/forgot-password" className="font-semibold text-white underline-offset-2 hover:underline">Forgot your password?</Link></p>
       <p className="text-sm text-white">New here? <Link href="/signup" className="font-semibold text-brand underline-offset-2 hover:underline">Create an account</Link></p>
-      <OAuthButtons label="Or log in with" />
+      <OAuthButtons label="Or continue with" />
     </AuthShell>
   );
 }
