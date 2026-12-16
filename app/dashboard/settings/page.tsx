@@ -9,6 +9,7 @@ import { SubmitButton } from '@/components/SubmitButton';
 import { AvatarUploader } from '@/components/AvatarUploader';
 import { TimezoneField } from '@/components/TimezoneField';
 import { paystackCurrencyOptions, paystackCurrencyOrDefault } from '@/lib/money';
+import { COUNTRIES } from '@/lib/countries';
 import { listBanks } from '@/lib/paystack-subaccounts';
 import { PayoutSetup } from '@/components/PayoutSetup';
 import { CurrencyField } from '@/components/CurrencyField';
@@ -73,6 +74,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: { e
           <label htmlFor="phone" className="label">Phone number (optional)</label>
           <input id="phone" name="phone" type="tel" defaultValue={profile.phone ?? ''} maxLength={30} autoComplete="tel" className="input" />
           <p className="hint">Include country code (e.g. +234...)</p>
+        </div>
+        <div>
+          <label htmlFor="country" className="label">Country</label>
+          <select id="country" name="country" defaultValue={profile.country ?? ''} className="input">
+            <option value="" disabled>Choose your country</option>
+            {profile.country && !(COUNTRIES as readonly string[]).includes(profile.country) ? (<option value={profile.country}>{profile.country}</option>) : null}
+            {COUNTRIES.map((c) => (<option key={c} value={c}>{c}</option>))}
+          </select>
         </div>
 
         <div className="border-t border-line pt-4">
