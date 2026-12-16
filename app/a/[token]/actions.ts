@@ -7,6 +7,7 @@ import { isServerConfigured, isSupabaseConfigured, siteUrl } from '@/lib/env';
 import { hashToken, TOKEN_PATTERN } from '@/lib/tokens';
 import { parseDecision } from '@/lib/validation';
 import { checkoutErrorCopy, initializePaystackTransaction, newPaystackReference } from '@/lib/paystack-checkout';
+import { PAYSTACK_CURRENCIES } from '@/lib/money';
 import { processPendingDepositRefund } from '@/lib/deposit-refunds';
 import { errorCopy } from '@/messages/en';
 
@@ -105,7 +106,9 @@ function returnBase(): string {
  * server-side in the database from the agreement's current total — never from the
  * browser. Nothing here records a payment: only a verified payment does (webhook or
  * the deposit return page). The deposit is the client's money for the freelancer,
- * not AgreedLink revenue, so no affiliate commission is recorded for it.
+ * not AgreedLink revenue, so no affiliate commission is recorded for it — and it is
+ * paid straight to the freelancer's bank through their Paystack subaccount, so
+ * AgreedLink never holds it. The card fee comes out of the freelancer's share.
  */
 export async function startDepositCheckoutAction(token: string, formData: FormData) {
   if (!TOKEN_PATTERN.test(token)) redirect('/');
@@ -135,12 +138,38 @@ export async function startDepositCheckoutAction(token: string, formData: FormDa
     .maybeSingle();
   if (!agreement) back(token, 'error', errorCopy('invalid_link'));
 
+  // Paystack only takes NGN, USD, GHS, KES and ZAR. Anything else (e.g. GBP) can
+  // never be charged, so say so plainly instead of failing with "Something went wrong"
+  // when the database refuses the transaction.
+  const currency = String(agreement.currency ?? 'NGN').toUpperCase();
+  if (!(PAYSTACK_CURRENCIES as readonly string[]).includes(currency)) {
+    back(token, 'error', `Deposit payment isn't available in ${currency} yet — Paystack only accepts NGN, USD, GHS, KES and ZAR.`);
+  }
+
   const { data: paid } = await db
     .from('agreement_deposits')
     .select('id')
     .eq('agreement_id', agreement.id as string)
     .maybeSingle();
   if (paid) back(token, 'error', 'The deposit for this agreement has already been paid.');
+
+  // The deposit goes straight to the freelancer's bank through their Paystack
+  // subaccount. No subaccount, no deposit: never fall back to AgreedLink's
+  // own account, or the money would sit with AgreedLink instead of the freelancer.
+  const { data: owner } = await db
+    .from('profiles')
+    .select('paystack_subaccount_code, payout_currency')
+    .eq('id', agreement.owner_id as string)
+    .maybeSingle();
+  const ownerProfile = (owner ?? {}) as { paystack_subaccount_code?: string; payout_currency?: string };
+  const subaccountCode = String(ownerProfile.paystack_subaccount_code ?? '').trim();
+  if (!subaccountCode) {
+    back(token, 'error', "The freelancer hasn't set up bank payouts yet — deposits can't be collected until they add bank details in Settings.");
+  }
+  const payoutCurrency = String(ownerProfile.payout_currency ?? '').trim().toUpperCase();
+  if (payoutCurrency && payoutCurrency !== currency) {
+    back(token, 'error', `The freelancer's bank payouts are set up in ${payoutCurrency}, but this agreement is in ${currency}. Ask them to update their bank details in Settings.`);
+  }
 
   const site = returnBase();
   if (process.env.VERCEL && /localhost|127\.0\.0\.1/.test(site)) {
@@ -162,9 +191,12 @@ export async function startDepositCheckoutAction(token: string, formData: FormDa
     secret,
     email,
     amountMinor,
+    currency,
     reference,
     callbackUrl: `${site}/a/${token}/paystack/return`,
-    metadata: { agreement_id: String(agreement.id), kind: 'deposit', source: 'agreedlink' }
+    metadata: { agreement_id: String(agreement.id), kind: 'deposit', source: 'agreedlink' },
+    subaccount: subaccountCode,
+    bearer: 'subaccount'
   });
   if (!init.ok) {
     await db.rpc('paystack_mark_status', { p_reference: reference, p_status: 'failed' });
