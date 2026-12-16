@@ -66,7 +66,11 @@ export function parseStep3(input: Record<string, unknown>): { ok: true; data: St
 }
 
 export function parseStep4(input: Record<string, unknown>): { ok: true; data: Step4Input } | { ok: false; error: string } {
-  const currency = String(input.currency ?? '').trim().toUpperCase();
+  const raw = String(input.currency ?? '').trim().toUpperCase();
+  // The picker submits the code (NGN), but on some phones the full label
+  // (NGN  Nigerian Naira  (₦)) arrives instead. Take the leading code.
+  const match = raw.match(/^([A-Z]{3})\b/);
+  const currency = match ? match[1] : raw;
   if (!/^[A-Z]{3}$/.test(currency)) return { ok: false, error: 'Choose your default currency.' };
   return { ok: true, data: { currency } };
 }
