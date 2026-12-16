@@ -33,6 +33,7 @@ export async function sendContactAction(formData: FormData) {
   const { data, error } = await admin.rpc('submit_support_ticket', {
     p_name: parsed.data.name,
     p_email: parsed.data.email,
+    p_phone: parsed.data.phone,
     p_category: parsed.data.category,
     p_subject: parsed.data.subject,
     p_description: parsed.data.message,
