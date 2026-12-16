@@ -1,45 +1,66 @@
-import { Clock, MapPin, MessageCircle } from 'lucide-react';
+import { MessageCircle, Bot, Send, Clock } from 'lucide-react';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { Notice } from '@/components/Notice';
 import { SubmitButton } from '@/components/SubmitButton';
-import { SITE, configuredSocials, whatsappAvailable, whatsappLink } from '@/lib/site';
+import { ChatAssistant } from '@/components/ChatAssistant';
+import { OpenAssistantButton } from '@/components/OpenAssistantButton';
+import { SITE, whatsappAvailable, whatsappLink } from '@/lib/site';
+import { SUPPORT_CATEGORIES } from '@/lib/support';
 import { sendContactAction } from './actions';
 
 export const metadata = { title: 'Contact us' };
 export const dynamic = 'force-dynamic';
 
 export default function ContactPage({ searchParams }: { searchParams: { error?: string; sent?: string } }) {
-  const socials = configuredSocials();
-  const item = 'flex items-start gap-3 rounded-xl border border-line bg-white p-4 hover:border-brand';
-  const icon = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand';
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto grid max-w-5xl gap-8 px-4 py-12 lg:grid-cols-2">
-        <div>
-          <h1 className="text-3xl">Contact {SITE.company}</h1>
-          <p className="mt-3 text-muted">Questions about {SITE.product}? Message us on WhatsApp, or send the form below.</p>
-          <div className="mt-6 space-y-3">
-            <div className={item}>
-              <span className={icon}><MessageCircle size={20} aria-hidden="true" /></span>
-              <span className="min-w-0"><span className="block font-semibold text-navy">WhatsApp / Call</span><span className="block text-sm text-muted">{SITE.phone}</span>
-                <span className="mt-2 flex flex-wrap gap-2">{whatsappAvailable ? <a className="btn-secondary !min-h-[40px] !px-3 !py-1 text-xs" href={whatsappLink()} target="_blank" rel="noopener noreferrer">Open WhatsApp</a> : null}<a className="btn-secondary !min-h-[40px] !px-3 !py-1 text-xs" href={`tel:${SITE.phone}`}>Call</a></span></span>
-            </div>
-            {SITE.address ? <div className={item}><span className={icon}><MapPin size={20} aria-hidden="true" /></span><span><span className="block font-semibold text-navy">Address</span><span className="text-sm text-muted">{SITE.address}</span></span></div> : null}
-            {socials.length > 0 ? (
-              <p className="flex flex-wrap gap-3 pt-1 text-sm">
-                {socials.map((s) => (<a key={s.name} href={s.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand">{s.name}</a>))}
-              </p>
-            ) : null}
-            <p className="flex items-start gap-2 text-xs text-muted"><Clock size={14} className="mt-0.5 shrink-0" aria-hidden="true" /> We do not promise a response time. For anything urgent about an agreement, contact the person who sent it to you.</p>
+      <main className="mx-auto max-w-5xl px-4 py-12">
+        <div className="max-w-2xl">
+          <h1 className="text-3xl sm:text-4xl">We&apos;re Here to Help.</h1>
+          <p className="mt-3 text-muted">Have questions about AgreedLink? Need help with an agreement, approval, deposit or your account? Our support team is ready to assist.</p>
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <a href="#contact-form" className="btn-primary">Start a Conversation</a>
+            <OpenAssistantButton className="btn-secondary">Chat with AgreedLink AI</OpenAssistantButton>
           </div>
         </div>
 
-        <div className="card h-fit">
-          <h2 className="text-xl">Send a message</h2>
+        <div className="mt-10 grid gap-4 md:grid-cols-3">
+          <div className="card">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#128c4a]/10 text-[#128c4a]" aria-hidden="true"><MessageCircle size={20} /></span>
+            <h2 className="mt-3 text-lg">WhatsApp Support</h2>
+            <p className="mt-1 text-sm text-muted">Message the AgreedLink team directly. Best for quick help with an agreement.</p>
+            <p className="mt-3 font-semibold text-navy">{SITE.phone}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {whatsappAvailable ? <a className="btn-secondary !min-h-[40px] !px-3 !py-1 text-xs" href={whatsappLink('Hello AgreedLink, I need help with my agreement.')} target="_blank" rel="noopener noreferrer">Open WhatsApp</a> : null}
+              <a className="btn-secondary !min-h-[40px] !px-3 !py-1 text-xs" href={`tel:${SITE.phone}`}>Call</a>
+            </div>
+          </div>
+          <div className="card">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand" aria-hidden="true"><Bot size={20} /></span>
+            <h2 className="mt-3 text-lg">Need an Answer Right Now?</h2>
+            <p className="mt-1 text-sm text-muted">Chat with our AI assistant for quick answers about AgreedLink, account setup, agreements, approvals and payments.</p>
+            <p className="mt-3 text-xs text-muted">AI assistant, not a human. It will offer WhatsApp or a support ticket when it can&apos;t help.</p>
+            <OpenAssistantButton className="btn-primary mt-3 !min-h-[40px] !px-3 !py-1 text-xs">Start AI Chat</OpenAssistantButton>
+          </div>
+          <div className="card">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand" aria-hidden="true"><Send size={20} /></span>
+            <h2 className="mt-3 text-lg">Send an Inquiry</h2>
+            <p className="mt-1 text-sm text-muted">Use the form below for account, billing or partnership questions. You get a reference number.</p>
+            <p className="mt-3 text-xs text-muted">No support email is published yet. WhatsApp is the fastest way to reach us.</p>
+            <a href="#contact-form" className="btn-secondary mt-3 !min-h-[40px] !px-3 !py-1 text-xs">Write to us</a>
+          </div>
+        </div>
+
+        <div id="contact-form" className="card mt-10 scroll-mt-20">
+          <h2 className="text-xl">Send us a message</h2>
+          <p className="mt-1 text-sm text-muted">Tell us what happened. Short is fine. Don&apos;t send passwords or card details.</p>
           {searchParams.sent ? (
-            <div className="mt-4"><Notice ok="Thank you. Your message was received and saved. We will reply on WhatsApp." /></div>
+            <div className="mt-4">
+              <Notice ok={`Thank you. Your inquiry has been submitted. Reference: ${searchParams.sent}. Our support team can follow up using the contact details you provided.`} />
+              <p className="mt-3 text-sm text-muted">For anything urgent, message us on WhatsApp: {SITE.phone}.</p>
+            </div>
           ) : (
             <form action={sendContactAction} className="mt-4 space-y-4">
               <Notice error={searchParams.error} />
@@ -48,17 +69,29 @@ export default function ContactPage({ searchParams }: { searchParams: { error?: 
                 <label htmlFor="company_site">Leave this empty</label>
                 <input id="company_site" name="company_site" tabIndex={-1} autoComplete="off" />
               </div>
-              <div><label htmlFor="name" className="label">Your name</label><input id="name" name="name" required maxLength={100} autoComplete="name" className="input" /></div>
-              <div><label htmlFor="email" className="label">Your email</label><input id="email" name="email" type="email" required maxLength={254} autoComplete="email" className="input" /></div>
-              <div><label htmlFor="subject" className="label">Subject (optional)</label><input id="subject" name="subject" maxLength={150} className="input" /></div>
-              <div><label htmlFor="message" className="label">Message</label><textarea id="message" name="message" required minLength={10} maxLength={3000} rows={5} className="input" /></div>
-              <SubmitButton>Send message</SubmitButton>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div><label htmlFor="name" className="label">Full name</label><input id="name" name="name" required maxLength={100} autoComplete="name" className="input" /></div>
+                <div><label htmlFor="email" className="label">Email address</label><input id="email" name="email" type="email" required maxLength={254} autoComplete="email" className="input" /></div>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="category" className="label">Inquiry category</label>
+                  <select id="category" name="category" required className="input" defaultValue="general">
+                    {SUPPORT_CATEGORIES.map((c) => (<option key={c.id} value={c.id}>{c.label}</option>))}
+                  </select>
+                </div>
+                <div><label htmlFor="subject" className="label">Subject</label><input id="subject" name="subject" required minLength={2} maxLength={150} placeholder="e.g. My client cannot open the approval link" className="input" /></div>
+              </div>
+              <div><label htmlFor="message" className="label">Message</label><textarea id="message" name="message" required minLength={10} maxLength={5000} rows={5} className="input" /></div>
+              <SubmitButton pendingText="Sending…">Send inquiry</SubmitButton>
               <p className="hint">We store your name, email, and message so we can reply. See the Privacy Policy.</p>
             </form>
           )}
+          <p className="mt-4 flex items-start gap-2 text-xs text-muted"><Clock size={14} className="mt-0.5 shrink-0" aria-hidden="true" /> We do not promise a response time. For anything urgent about an agreement, contact the person who sent it to you.</p>
         </div>
       </main>
       <SiteFooter />
+      <ChatAssistant />
     </>
   );
 }
