@@ -65,7 +65,11 @@ function fail(message: string): { ok: false; transient: boolean; message: string
   return { ok: false, transient: false, message };
 }
 
-/** Banks Paystack can settle to in this currency, for the bank picker. */
+/** Banks Paystack can settle to in this currency, for the bank picker.
+ * Paystack returns at most 100 banks per page and the NGN list is longer
+ * than that, so page through all of them. Fetching only the first page
+ * cut off banks late in the alphabet — Zenith Bank, for example, never
+ * appeared. */
 export async function listBanks(
   args: { secret: string; currency: string },
   fetchImpl: typeof fetch = fetch,
@@ -74,16 +78,23 @@ export async function listBanks(
   if (!args.secret) return fail('Paystack is not set up yet.');
   const currency = args.currency.trim().toUpperCase();
   if (!/^[A-Z]{3}$/.test(currency)) return fail('Choose a valid currency.');
-  const res = await paystackRequest(args.secret, `/bank?currency=${currency}&perPage=100`, {}, fetchImpl, timeoutMs);
-  if (!res.ok) return { ok: false, transient: res.transient, message: res.message };
-  const data = res.body?.data;
-  if (!res.body?.status || !Array.isArray(data)) {
-    return fail(paystackError(res.body, 'Paystack could not list banks for this currency.'));
+  const perPage = 100;
+  const seen = new Map<string, PaystackBank>();
+  for (let page = 1; page <= 10; page++) {
+    const res = await paystackRequest(args.secret, `/bank?currency=${currency}&perPage=${perPage}&page=${page}`, {}, fetchImpl, timeoutMs);
+    if (!res.ok) return { ok: false, transient: res.transient, message: res.message };
+    const data = res.body?.data;
+    if (!res.body?.status || !Array.isArray(data)) {
+      return fail(paystackError(res.body, 'Paystack could not list banks for this currency.'));
+    }
+    for (const b of data as { name?: unknown; code?: unknown }[]) {
+      if (typeof b.name === 'string' && b.name && (typeof b.code === 'string' || typeof b.code === 'number')) {
+        seen.set(String(b.code), { name: b.name, code: String(b.code) });
+      }
+    }
+    if (data.length < perPage) break;
   }
-  const banks = (data as { name?: unknown; code?: unknown }[])
-    .filter((b) => typeof b.name === 'string' && b.name && (typeof b.code === 'string' || typeof b.code === 'number'))
-    .map((b) => ({ name: b.name as string, code: String(b.code) }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const banks = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
   return { ok: true, banks };
 }
 
