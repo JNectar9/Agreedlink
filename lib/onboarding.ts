@@ -1,6 +1,7 @@
 // Onboarding: the 5 steps after sign-up. Pure validation helpers so the
 // same rules run in the server action and in unit tests.
 // Step 1 personal, Step 2 role, Step 3 business, Step 4 currency, Step 5 done.
+import { isPaystackCurrency } from './money';
 
 export const ONBOARDING_ROLES = [
   'Freelancer',
@@ -74,5 +75,6 @@ export function parseStep4(input: Record<string, unknown>): { ok: true; data: St
   const match = raw.match(/^([A-Z]{3})\b/);
   const currency = match ? match[1] : raw;
   if (!/^[A-Z]{3}$/.test(currency)) return { ok: false, error: 'Choose your default currency.' };
+  if (!isPaystackCurrency(currency)) return { ok: false, error: 'Choose a currency Paystack supports: NGN, USD, GHS, KES or ZAR.' };
   return { ok: true, data: { currency } };
 }
