@@ -35,6 +35,7 @@ export async function POST(request: Request) {
   const { data, error } = await admin.rpc('submit_support_ticket', {
     p_name: name,
     p_email: email,
+    p_phone: '',
     p_category: category,
     p_subject: message.slice(0, 70) || 'Support ticket from AI chat',
     p_description: message,
