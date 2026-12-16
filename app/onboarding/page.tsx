@@ -6,7 +6,6 @@ import { Notice } from '@/components/Notice';
 import { SubmitButton } from '@/components/SubmitButton';
 import { AvatarUploader } from '@/components/AvatarUploader';
 import { TimezoneField } from '@/components/TimezoneField';
-import { CurrencyField } from '@/components/CurrencyField';
 import { currencyOptions } from '@/lib/money';
 import { ONBOARDING_INDUSTRIES, ONBOARDING_ROLES, defaultCurrencyFor } from '@/lib/onboarding';
 import { signedAvatarUrl } from '@/lib/avatar';
@@ -327,14 +326,15 @@ export default async function OnboardingPage({ searchParams }: { searchParams: {
 
       {step === 4 ? (
         <form action={saveOnboardingStepAction.bind(null, 4)} className="card mt-6 space-y-4">
-          <CurrencyField
-            id="default_currency"
-            name="default_currency"
-            label="Default currency"
-            defaultValue={profile.default_currency || suggestedCurrency}
-            currencies={currencyOptions()}
-            hint="Used for new agreements only. Your subscription is always billed in naira — Pro ₦14,000/month, Premium ₦36,000/month, or ₦2,500 per agreement."
-          />
+          <div>
+            <label htmlFor="default_currency" className="label">Default currency</label>
+            <select id="default_currency" name="default_currency" defaultValue={profile.default_currency || suggestedCurrency} className="input">
+              {currencyOptions().map((c) => (
+                <option key={c.code} value={c.code}>{c.code}  {c.name}  ({c.symbol})</option>
+              ))}
+            </select>
+            <p className="hint">Used for new agreements only. Your subscription is always billed in naira — Pro ₦14,000/month, Premium ₦36,000/month, or ₦2,500 per agreement.</p>
+          </div>
           <p className="text-sm text-muted">You can change this later in Settings.</p>
           <SubmitButton pendingText="Saving…">Continue</SubmitButton>
         </form>
