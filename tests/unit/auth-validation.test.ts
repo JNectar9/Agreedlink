@@ -18,7 +18,7 @@ describe('normalizePhone', () => {
 });
 
 describe('parseSignUpForm', () => {
-  const valid = { full_name: 'Ada Obi', email: 'ada@example.com', phone: '', password: 'longenough', agree: 'on' };
+  const valid = { full_name: 'Ada Obi', email: 'ada@example.com', phone: '', password: 'longenough', confirm_password: 'longenough', agree: 'on' };
 
   it('accepts a valid form and omits the phone when blank', () => {
     const r = parseSignUpForm(valid);
@@ -32,11 +32,12 @@ describe('parseSignUpForm', () => {
     if (r.ok) expect(r.data.phone).toBe('+2348029864569');
   });
 
-  it('rejects missing name, bad email, bad phone, short password, and an unchecked terms box', () => {
+  it('rejects missing name, bad email, bad phone, short password, a mismatched confirmation, and an unchecked terms box', () => {
     expect(parseSignUpForm({ ...valid, full_name: '  ' }).ok).toBe(false);
     expect(parseSignUpForm({ ...valid, email: 'nope' }).ok).toBe(false);
     expect(parseSignUpForm({ ...valid, phone: '0802' }).ok).toBe(false);
     expect(parseSignUpForm({ ...valid, password: 'short' }).ok).toBe(false);
+    expect(parseSignUpForm({ ...valid, confirm_password: 'differentone' }).ok).toBe(false);
     expect(parseSignUpForm({ ...valid, agree: undefined }).ok).toBe(false);
   });
 });
