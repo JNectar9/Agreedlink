@@ -24,14 +24,19 @@ export default function SignUpPage({ searchParams }: { searchParams: { error?: s
         <AuthField icon="phone" id="phone" name="phone" type="tel" label="Phone Number (optional)" autoComplete="tel" maxLength={30}
           pattern="\+[0-9\s\-().]{7,24}" title="Include the country code, for example +234..." hint="Include country code (e.g. +234...)" defaultValue={searchParams.phone?.slice(0, 30)} />
         <AuthField icon="lock" id="password" name="password" type="password" label="Password" autoComplete="new-password" required minLength={8} maxLength={72} hint="Minimum 8 characters" />
+        <AuthField icon="lock" id="confirm_password" name="confirm_password" type="password" label="Confirm Password" autoComplete="new-password" required minLength={8} maxLength={72} />
         <label className="flex items-start gap-3 text-left text-sm text-blue-100">
           <input type="checkbox" name="agree" required className="mt-0.5 h-5 w-5 shrink-0 accent-[#1769FF]" />
-          <span>I agree to the <Link href="/terms" target="_blank" rel="noopener" className="font-semibold text-white underline">Terms of Service</Link> and <Link href="/privacy" target="_blank" rel="noopener" className="font-semibold text-white underline">Privacy Policy</Link>.</span>
+          <span>I have read and agree to the <Link href="/terms" target="_blank" rel="noopener" className="font-semibold text-white underline">Terms of Service</Link> and acknowledge the <Link href="/privacy" target="_blank" rel="noopener" className="font-semibold text-white underline">Privacy Policy</Link>. The links open in a new tab — your form stays here.</span>
+        </label>
+        <label className="flex items-start gap-3 text-left text-sm text-blue-100">
+          <input type="checkbox" name="marketing" className="mt-0.5 h-5 w-5 shrink-0 accent-[#1769FF]" />
+          <span>I would like to receive product updates and marketing communications from AgreedLink. Optional — you can register without this.</span>
         </label>
         <SubmitButton pendingText="Creating account…" className="w-full !min-h-[52px] !rounded-2xl text-base">Create Account <ArrowRight size={18} aria-hidden="true" /></SubmitButton>
       </form>
       <p className="text-sm text-white">Already have an account? <Link href="/signin" className="font-semibold text-brand underline-offset-2 hover:underline">Log in</Link></p>
-      <OAuthButtons label="Or sign up with" />
+      <OAuthButtons label="Or continue with" />
     </AuthShell>
   );
 }
