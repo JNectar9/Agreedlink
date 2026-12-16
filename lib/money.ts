@@ -24,6 +24,33 @@ export function isCurrencyCode(value: string): boolean {
   return /^[A-Z]{3}$/.test(value) && SUPPORTED.has(value);
 }
 
+/**
+ * Currencies Paystack can charge in. Agreement currencies and the default
+ * currency are limited to these, so a deposit can always be collected by card.
+ * Display of amounts already stored in other currencies is untouched.
+ */
+export const PAYSTACK_CURRENCIES = ['NGN', 'USD', 'GHS', 'KES', 'ZAR'] as const;
+
+export function isPaystackCurrency(value: string): boolean {
+  return (PAYSTACK_CURRENCIES as readonly string[]).includes(value);
+}
+
+/** Picker options limited to Paystack currencies, same shape as currencyOptions(). */
+export function paystackCurrencyOptions(locale = 'en'): CurrencyOption[] {
+  let names: Intl.DisplayNames | null = null;
+  try {
+    names = new Intl.DisplayNames([locale], { type: 'currency' });
+  } catch {
+    names = null;
+  }
+  return PAYSTACK_CURRENCIES.map((code) => ({ code, name: names?.of(code) ?? code, symbol: currencySymbol(code, locale) }));
+}
+
+/** A stored currency Paystack cannot charge in falls back to USD in pickers. */
+export function paystackCurrencyOrDefault(code: string): string {
+  return isPaystackCurrency(code) ? code : 'USD';
+}
+
 /** Number of minor-unit digits for the currency (2 for NGN and USD, 0 for JPY, 3 for KWD). */
 export function currencyExponent(currency: CurrencyCode): number {
   try {
