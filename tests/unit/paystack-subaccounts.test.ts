@@ -39,6 +39,22 @@ describe('listBanks', () => {
     expect(auth).toBe('Bearer sk_test_x');
   });
 
+  it('pages through the whole list, so banks past the first 100 still appear', async () => {
+    const page1 = Array.from({ length: 100 }, (_, i) => ({ name: `Bank ${String(i + 1).padStart(3, '0')}`, code: String(100 + i) }));
+    const spy = (async (u: unknown) => {
+      const url = String(u);
+      const page = Number(new URL(url).searchParams.get('page') ?? '1');
+      const data = page === 1 ? page1 : page === 2 ? [{ name: 'Zenith Bank', code: '057' }] : [];
+      return new Response(JSON.stringify({ status: true, data }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const result = await listBanks({ secret, currency: 'NGN' }, spy);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.banks.length).toBe(101);
+      expect(result.banks.some((b) => b.name === 'Zenith Bank' && b.code === '057')).toBe(true);
+    }
+  });
+
   it('rejects a bad currency and a Paystack failure without crashing', async () => {
     expect((await listBanks({ secret, currency: 'XX' }, respond(200, {}))).ok).toBe(false);
     expect((await listBanks({ secret, currency: 'NGN' }, respond(200, { status: false, message: 'Currency not supported' }))).ok).toBe(false);
