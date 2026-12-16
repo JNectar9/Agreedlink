@@ -5,7 +5,7 @@ import { REF_COOKIE, REF_MAX_AGE, REF_PATTERN, isBotAgent, sha256Hex, signRef, v
 // Keeps the Supabase session fresh and keeps signed-out visitors out of /dashboard, /portal and /affiliate.
 // The marketing pages in the matcher below only REFRESH the session. They never redirect and never sign anyone out.
 // It also records affiliate clicks (?ref=CODE) and attaches a new customer to the affiliate who referred them.
-const GUARDED = ['/dashboard', '/portal', '/affiliate'];
+const GUARDED = ['/dashboard', '/portal', '/affiliate', '/onboarding'];
 
 /** Calls a database function with the server key. Returns null if anything goes wrong. Never throws. */
 async function serverRpc(name: string, body: Record<string, unknown>): Promise<unknown> {
@@ -103,5 +103,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/', '/pricing', '/about', '/contact', '/privacy', '/terms', '/dashboard/:path*', '/portal/:path*', '/affiliate/:path*']
+  matcher: ['/', '/pricing', '/about', '/contact', '/privacy', '/terms', '/cookies', '/faqs', '/demo', '/onboarding', '/dashboard/:path*', '/portal/:path*', '/affiliate/:path*']
 };
