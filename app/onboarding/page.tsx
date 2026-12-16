@@ -6,7 +6,7 @@ import { Notice } from '@/components/Notice';
 import { SubmitButton } from '@/components/SubmitButton';
 import { AvatarUploader } from '@/components/AvatarUploader';
 import { TimezoneField } from '@/components/TimezoneField';
-import { currencyOptions } from '@/lib/money';
+import { paystackCurrencyOptions, paystackCurrencyOrDefault } from '@/lib/money';
 import { ONBOARDING_INDUSTRIES, ONBOARDING_ROLES, defaultCurrencyFor } from '@/lib/onboarding';
 import { signedAvatarUrl } from '@/lib/avatar';
 import { completeOnboardingAction, saveOnboardingStepAction } from './actions';
@@ -209,7 +209,7 @@ const COUNTRIES = [
   'Yemen',
   'Zambia',
   'Zimbabwe',
-  'Other'
+  'Other',
 ];
 const STEP_TITLES = ['About you', 'How you will use AgreedLink', 'Your business', 'Your currency', 'You are ready'];
 
@@ -328,12 +328,12 @@ export default async function OnboardingPage({ searchParams }: { searchParams: {
         <form action={saveOnboardingStepAction.bind(null, 4)} className="card mt-6 space-y-4">
           <div>
             <label htmlFor="default_currency" className="label">Default currency</label>
-            <select id="default_currency" name="default_currency" defaultValue={profile.default_currency || suggestedCurrency} className="input">
-              {currencyOptions().map((c) => (
+            <select id="default_currency" name="default_currency" defaultValue={paystackCurrencyOrDefault(profile.default_currency || suggestedCurrency)} className="input">
+              {paystackCurrencyOptions().map((c) => (
                 <option key={c.code} value={c.code}>{c.code}  {c.name}  ({c.symbol})</option>
               ))}
             </select>
-            <p className="hint">Used for new agreements only. Your subscription is always billed in naira — Pro ₦14,000/month, Premium ₦36,000/month, or ₦2,500 per agreement.</p>
+            <p className="hint">Used for new agreements only. Only currencies Paystack accepts are listed. Your subscription is always billed in naira — Pro ₦14,000/month, Premium ₦36,000/month, or ₦2,500 per agreement.</p>
           </div>
           <p className="text-sm text-muted">You can change this later in Settings.</p>
           <SubmitButton pendingText="Saving…">Continue</SubmitButton>
