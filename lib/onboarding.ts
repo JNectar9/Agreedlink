@@ -66,7 +66,9 @@ export function parseStep3(input: Record<string, unknown>): { ok: true; data: St
 }
 
 export function parseStep4(input: Record<string, unknown>): { ok: true; data: Step4Input } | { ok: false; error: string } {
-  const raw = String(input.currency ?? '').trim().toUpperCase();
+  // The onboarding form names this field default_currency; the agreement
+  // form names it currency. Accept both.
+  const raw = String(input.default_currency ?? input.currency ?? '').trim().toUpperCase();
   // The picker submits the code (NGN), but on some phones the full label
   // (NGN  Nigerian Naira  (₦)) arrives instead. Take the leading code.
   const match = raw.match(/^([A-Z]{3})\b/);
