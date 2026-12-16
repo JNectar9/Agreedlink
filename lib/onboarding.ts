@@ -26,10 +26,8 @@ export const ONBOARDING_INDUSTRIES = [
   'Other'
 ] as const;
 
-/** Ghana defaults to GHS, Nigeria (Lagos) to NGN, everyone else to USD. */
+/** No country-based default. The user chooses a currency; USD is the fallback. */
 export function defaultCurrencyFor(country: string, timezone: string): string {
-  if (country.trim().toLowerCase() === 'ghana' || timezone === 'Africa/Accra') return 'GHS';
-  if (timezone === 'Africa/Lagos') return 'NGN';
   return 'USD';
 }
 
