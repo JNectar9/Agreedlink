@@ -5,6 +5,7 @@ import { SUPPORT_CATEGORIES, isSupportCategory } from './support';
 const contactSchema = z.object({
   name: z.string().trim().min(1, 'Enter your name.').max(100),
   email: z.string().trim().email('Enter a valid email address.').max(254),
+  phone: z.string().trim().max(20).optional().default(''),
   category: z.string().trim().default('general'),
   subject: z.string().trim().min(2, 'Add a short subject.').max(150),
   message: z.string().trim().min(10, 'Write at least 10 characters.').max(3000)
@@ -21,7 +22,14 @@ export function parseContactForm(input: Record<string, unknown>): Result<{ data:
   if (!isSupportCategory(parsed.data.category)) {
     return { ok: false, error: 'category: Choose an inquiry category.' };
   }
-  return { ok: true, data: parsed.data };
+  // Phone is optional, but when given it must be international with a
+  // country code, e.g. +234 802 986 4569, so staff can reply on WhatsApp.
+  // Spaces and dashes are stripped first, and the number is stored clean.
+  const phone = parsed.data.phone.replace(/[\s-]/g, '');
+  if (phone !== '' && !/^\+[1-9][0-9]{6,14}$/.test(phone)) {
+    return { ok: false, error: 'phone: Enter a valid phone number with country code, e.g. +234 802 986 4569, or leave it blank.' };
+  }
+  return { ok: true, data: { ...parsed.data, phone } };
 }
 
 export { SUPPORT_CATEGORIES };
