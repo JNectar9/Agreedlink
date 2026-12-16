@@ -1,15 +1,13 @@
 // AgreedLink legal documents, version 1.0 — FIRST DRAFTS.
 // These are proposed first drafts, NOT a legal opinion and NOT confirmation
-// of compliance. Before public launch they must be reviewed by a qualified
-// Ghanaian lawyer and privacy professional.
+// of compliance. Before public launch they must be reviewed by a qualified lawyer and privacy professional.
 // Placeholders are marked [VERIFIED ...] and must be replaced with verified
 // facts before publication. Nothing here invents a legal entity name, a
 // registration number, a physical address, a Data Protection Commission
 // registration number, a privacy officer, a certification or an approval.
-// CONFLICT TO RESOLVE (see report): the drafts below are governed by Ghana
-// law, as the legal brief asked, but the live product's first market is
-// Nigeria with naira pricing. Do not change this silently — a lawyer must
-// confirm the governing law and the Nigeria/Ghana position before launch.
+// Governing law is a placeholder: a qualified lawyer must confirm and
+// fill in the governing law before publication. Do not publish with a
+// guessed jurisdiction.
 
 export const LEGAL_VERSION = '1.0';
 export const LEGAL_LAST_UPDATED = '16 December 2026';
@@ -180,9 +178,9 @@ export const TERMS: LegalDocument = {
     {
       heading: '20. Governing Law',
       body: [
-        'These Terms are intended to be governed by the laws of the Republic of Ghana, subject to mandatory laws and consumer protections that apply in other jurisdictions.',
+        'These Terms are intended to be governed by the laws of [VERIFIED GOVERNING LAW], subject to mandatory laws and consumer protections that apply in other jurisdictions.',
         'Any dispute concerning these terms will be handled by the courts or other dispute-resolution mechanisms with appropriate jurisdiction, subject to applicable law.',
-        'The final governing-law and jurisdiction wording must be approved by Ghanaian legal counsel. NOTE: the live product\u2019s first market is Nigeria with naira pricing — this Ghana-law position must be confirmed by a lawyer before public launch; do not treat it as settled.'
+        'The final governing-law and jurisdiction wording must be approved by qualified legal counsel before publication.'
       ]
     },
     {
@@ -285,7 +283,7 @@ export const PRIVACY: LegalDocument = {
     {
       heading: '10. International Data Transfers',
       body: [
-        'Some service providers may process or store information outside Ghana. Where personal information is transferred internationally, we will take appropriate steps to ensure that the transfer and processing meet applicable data-protection requirements.',
+        'Some service providers may process or store information outside the country where you are based. Where personal information is transferred internationally, we will take appropriate steps to ensure that the transfer and processing meet applicable data-protection requirements.',
         'The platform should maintain a record of hosting locations and relevant third-party processing arrangements.'
       ]
     },
@@ -342,7 +340,7 @@ export const PRIVACY: LegalDocument = {
       heading: '18. Contact and Complaints',
       body: [
         'For privacy questions, requests or concerns: Data controller: [VERIFIED LEGAL ENTITY] — placeholder. Email: [VERIFIED PRIVACY EMAIL] — placeholder. Address: [VERIFIED BUSINESS ADDRESS] — placeholder.',
-        'You may also contact Ghana\u2019s Data Protection Commission through its official website: https://dpc.gov.gh/',
+        'You may also raise concerns with the data protection authority in your jurisdiction.',
         'This policy is intended to be read together with our Terms of Service.'
       ]
     }
