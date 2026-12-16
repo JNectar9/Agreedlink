@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Bell, CreditCard, FileText, HandCoins, LayoutDashboard, LayoutTemplate, Settings, ShieldCheck, TrendingUp, UserRound, Users, Inbox } from 'lucide-react';
+import { Bell, CreditCard, FileText, HandCoins, LayoutDashboard, LayoutTemplate, MessageCircle, Scale, Settings, ShieldCheck, TrendingUp, UserRound, Users, Inbox } from 'lucide-react';
 
 type Item = { href: string; label: string; short: string; Icon: typeof Bell; bottom: boolean; badge?: boolean };
 
@@ -15,6 +15,7 @@ const items: Item[] = [
   { href: '/dashboard/notifications', label: 'Notifications', short: 'Alerts', Icon: Bell, bottom: true, badge: true },
   { href: '/dashboard/billing', label: 'Billing', short: 'Billing', Icon: CreditCard, bottom: false },
   { href: '/dashboard/settings', label: 'Settings', short: 'Profile', Icon: Settings, bottom: false },
+  { href: '/contact', label: 'Help & support', short: 'Help', Icon: MessageCircle, bottom: false },
   { href: '/affiliate', label: 'Earn with referrals', short: 'Referrals', Icon: HandCoins, bottom: false },
   { href: '/portal', label: 'My agreements (as a customer)', short: 'Portal', Icon: Inbox, bottom: false }
 ];
@@ -22,7 +23,9 @@ const items: Item[] = [
 const adminItems: Item[] = [
   { href: '/dashboard/admin/subscriptions', label: 'Admin: subscriptions', short: 'Admin', Icon: ShieldCheck, bottom: false },
   { href: '/dashboard/admin/affiliates', label: 'Admin: affiliates', short: 'Affiliates', Icon: HandCoins, bottom: false },
-  { href: '/dashboard/admin/updates', label: 'Admin: platform updates', short: 'Updates', Icon: Bell, bottom: false }
+  { href: '/dashboard/admin/updates', label: 'Admin: platform updates', short: 'Updates', Icon: Bell, bottom: false },
+  { href: '/dashboard/admin/support', label: 'Admin: support inbox', short: 'Support', Icon: Inbox, bottom: false },
+  { href: '/dashboard/admin/legal', label: 'Admin: legal documents', short: 'Legal', Icon: Scale, bottom: false }
 ];
 
 const mobileProfile: Item = { href: '/dashboard/settings', label: 'Profile', short: 'Profile', Icon: UserRound, bottom: true };
