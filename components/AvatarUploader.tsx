@@ -6,12 +6,14 @@ import { createBrowserSupabase } from '@/lib/supabase/browser';
 import { AVATAR_EXT, AVATAR_MAX_BYTES, AVATAR_SOURCE_MAX_BYTES, AVATAR_TYPES } from '@/lib/avatar';
 import { compressImage } from '@/lib/image-compress';
 import { removeAvatarAction, saveAvatarAction } from '@/app/dashboard/actions';
+import { saveOnboardingAvatarAction } from '@/app/onboarding/actions';
 
 /**
  * Choose a photo from the phone gallery or files, preview it, then upload it to the private avatars bucket.
  * Storage rules only allow a user to write inside their own folder, and the bucket enforces the type and size limits.
+ * `onboarding` keeps the user inside the onboarding flow instead of sending them to Settings.
  */
-export function AvatarUploader({ userId, currentUrl, initials, hasPhoto }: { userId: string; currentUrl: string | null; initials: string; hasPhoto: boolean }) {
+export function AvatarUploader({ userId, currentUrl, initials, hasPhoto, onboarding = false }: { userId: string; currentUrl: string | null; initials: string; hasPhoto: boolean; onboarding?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<{ blob: Blob; type: string; kb: number } | null>(null);
   const [optimizing, setOptimizing] = useState(false);
@@ -67,7 +69,8 @@ export function AvatarUploader({ userId, currentUrl, initials, hasPhoto }: { use
       return;
     }
     startTransition(async () => {
-      await saveAvatarAction(path);
+      if (onboarding) await saveOnboardingAvatarAction(path);
+      else await saveAvatarAction(path);
       setUploading(false);
     });
   }
