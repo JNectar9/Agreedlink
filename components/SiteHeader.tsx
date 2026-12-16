@@ -6,10 +6,10 @@ import { createClient } from '@/lib/supabase/server';
 
 const links = [
   { href: '/', label: 'Home' },
-  { href: '/#features', label: 'Features' },
   { href: '/#how-it-works', label: 'How It Works' },
+  { href: '/#features', label: 'Features' },
   { href: '/pricing', label: 'Pricing' },
-  { href: '/about', label: 'About' },
+  { href: '/faqs', label: 'FAQs' },
   { href: '/contact', label: 'Contact' }
 ];
 
@@ -36,12 +36,13 @@ export async function SiteHeader() {
           {links.map((l) => (<Link key={l.href} href={l.href} className="hover:text-brand">{l.label}</Link>))}
         </nav>
         <div className="hidden items-center gap-2 lg:flex">
+          <Link href="/demo" className="btn-secondary">Try Demo</Link>
           {signedIn ? (
             <Link href="/dashboard" className="btn-primary">Go to Dashboard</Link>
           ) : (
             <>
               <Link href="/signin" className="btn-secondary">Log in</Link>
-              <Link href="/signup" className="btn-primary">Get started</Link>
+              <Link href="/signup" className="btn-primary">Get Started</Link>
             </>
           )}
         </div>
@@ -49,12 +50,13 @@ export async function SiteHeader() {
           <summary className="btn-secondary list-none cursor-pointer" aria-label="Open menu"><Menu size={18} aria-hidden="true" /> Menu</summary>
           <div className="absolute right-0 mt-2 w-64 rounded-2xl border border-line bg-white p-2 shadow-lg">
             {links.map((l) => (<Link key={l.href} href={l.href} className="block rounded-xl px-3 py-3 text-sm font-medium hover:bg-brand-soft">{l.label}</Link>))}
+            <Link href="/demo" className="block rounded-xl px-3 py-3 text-sm font-medium hover:bg-brand-soft">Try Demo</Link>
             {signedIn ? (
               <Link href="/dashboard" className="btn-primary mt-1 w-full">Go to Dashboard</Link>
             ) : (
               <>
                 <Link href="/signin" className="block rounded-xl px-3 py-3 text-sm font-medium hover:bg-brand-soft">Log in</Link>
-                <Link href="/signup" className="btn-primary mt-1 w-full">Get started</Link>
+                <Link href="/signup" className="btn-primary mt-1 w-full">Get Started</Link>
               </>
             )}
           </div>
