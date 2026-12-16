@@ -8,7 +8,9 @@ import { Notice } from '@/components/Notice';
 import { SubmitButton } from '@/components/SubmitButton';
 import { AvatarUploader } from '@/components/AvatarUploader';
 import { TimezoneField } from '@/components/TimezoneField';
-import { currencyOptions } from '@/lib/money';
+import { paystackCurrencyOptions, paystackCurrencyOrDefault } from '@/lib/money';
+import { listBanks } from '@/lib/paystack-subaccounts';
+import { PayoutSetup } from '@/components/PayoutSetup';
 import { CurrencyField } from '@/components/CurrencyField';
 import { signOutAction } from '@/app/auth/actions';
 import { updateSettingsAction } from '../actions';
@@ -30,6 +32,19 @@ export default async function SettingsPage({ searchParams }: { searchParams: { e
     phone: profile.business_phone || (owner ? SITE.phone : ''),
     website: profile.business_website || ''
   };
+  // Bank list for payouts, in the freelancer's own currency. If Paystack
+  // cannot be reached, the payouts card explains it instead of breaking Settings.
+  const payoutCurrency = paystackCurrencyOrDefault(profile.default_currency);
+  let payoutBanks: { name: string; code: string }[] = [];
+  let payoutBanksAvailable = true;
+  const payoutSecret = process.env.PAYSTACK_SECRET_KEY;
+  if (!payoutSecret) {
+    payoutBanksAvailable = false;
+  } else {
+    const listed = await listBanks({ secret: payoutSecret, currency: payoutCurrency });
+    if (listed.ok) payoutBanks = listed.banks;
+    else payoutBanksAvailable = false;
+  }
 
   return (
     <div className="max-w-xl space-y-5">
@@ -91,7 +106,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: { e
           <p className="mt-1 text-muted">Your subscription is always billed in naira — Pro ₦14,000/month, Premium ₦36,000/month, or ₦2,500 per agreement — paid by card through Paystack. Your default currency never changes what you pay.</p>
         </div>
         <TimezoneField defaultValue={profile.timezone} zones={zoneList} />
-        <CurrencyField id="default_currency" name="default_currency" label="Default currency" defaultValue={profile.default_currency} currencies={currencyOptions()} detectUserCurrency hint="Used for new agreements only. Each agreement keeps the currency it was created in, and AgreedLink never converts amounts." />
+        <CurrencyField id="default_currency" name="default_currency" label="Default currency" defaultValue={payoutCurrency} currencies={paystackCurrencyOptions()} detectUserCurrency hint="Used for new agreements only. Only currencies Paystack accepts are listed, so deposits can be paid by card." />
 
         <div className="border-t border-line pt-4">
           <h2 className="text-lg">WhatsApp notifications</h2>
@@ -111,6 +126,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: { e
           <SubmitButton pendingText="Saving…" className="w-full md:w-auto">Save settings</SubmitButton>
         </div>
       </form>
+      <PayoutSetup
+        banks={payoutBanks}
+        banksAvailable={payoutBanksAvailable}
+        currency={payoutCurrency}
+        saved={profile.paystack_subaccount_code ? { bankName: profile.payout_bank_name ?? '', last4: profile.payout_account_last4 ?? '', currency: profile.payout_currency ?? payoutCurrency, verifiedAt: profile.payout_verified_at ?? null } : null}
+      />
       <form action={signOutAction}><button className="btn-secondary w-full sm:w-auto">Log out</button></form>
       <div className="card space-y-2">
         <h2 className="text-lg">Legal documents</h2>
