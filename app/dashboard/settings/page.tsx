@@ -112,6 +112,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: { e
         </div>
       </form>
       <form action={signOutAction}><button className="btn-secondary w-full sm:w-auto">Log out</button></form>
+      <div className="card space-y-2">
+        <h2 className="text-lg">Legal documents</h2>
+        <p className="text-sm text-muted">Review the documents you accepted, and the versions you accepted.</p>
+        <p className="flex flex-wrap gap-3 text-sm">
+          <Link href="/terms" className="font-semibold text-brand">Terms of Service</Link>
+          <Link href="/privacy" className="font-semibold text-brand">Privacy Policy</Link>
+          <Link href="/cookies" className="font-semibold text-brand">Cookie Policy</Link>
+        </p>
+      </div>
     </div>
   );
 }
