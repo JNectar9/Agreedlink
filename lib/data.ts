@@ -16,6 +16,12 @@ export type Profile = {
   business_address?: string;
   phone?: string;
   avatar_path?: string | null;
+  /** Onboarding (migration 20261119). */
+  country?: string;
+  roles?: string[];
+  industry?: string;
+  onboarding_step?: number;
+  onboarding_completed_at?: string | null;
   /** WhatsApp progress updates opt-in (notification migration). False or missing means not opted in. */
   whatsapp_opt_in?: boolean;
   /** WhatsApp number for notifications (migration 20261116). */
