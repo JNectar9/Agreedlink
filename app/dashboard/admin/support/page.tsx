@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { Notice } from '@/components/Notice';
 import { SubmitButton } from '@/components/SubmitButton';
 import { categoryLabel, statusLabel, SUPPORT_CATEGORIES, SUPPORT_STATUSES } from '@/lib/support';
+import { buildWhatsAppLink, isValidWhatsAppNumber, toWhatsAppDigits } from '@/lib/site';
 import { addSupportNoteAction, updateSupportTicketAction } from './actions';
 
 export const metadata = { title: 'Admin: support inbox' };
@@ -15,6 +16,7 @@ type Ticket = {
   reference: string;
   customer_name: string;
   customer_email: string;
+  customer_phone: string;
   category: string;
   subject: string;
   description: string;
@@ -94,7 +96,7 @@ export default async function AdminSupportPage({ searchParams }: { searchParams:
             <div>
               <h2 className="text-xl">{selected.subject}</h2>
               <p className="mt-1 text-sm text-muted">
-                {selected.reference} · {selected.customer_name} · {selected.customer_email} · {categoryLabel(selected.category)} · via {selected.source === 'ai_chat' ? 'AI chat' : selected.source === 'escalation' ? 'AI chat escalation' : 'Contact form'}
+                {selected.reference} · {selected.customer_name} · {selected.customer_email}{selected.customer_phone ? ` · WhatsApp: ${selected.customer_phone}` : ''} · {categoryLabel(selected.category)} · via {selected.source === 'ai_chat' ? 'AI chat' : selected.source === 'escalation' ? 'AI chat escalation' : 'Contact form'}
               </p>
               {selected.agreement_reference ? <p className="mt-1 text-sm text-muted">Agreement reference: {selected.agreement_reference}</p> : null}
             </div>
@@ -133,7 +135,11 @@ export default async function AdminSupportPage({ searchParams }: { searchParams:
               <SubmitButton pendingText="Adding…">Add note</SubmitButton>
             </form>
           </div>
-          <a className="btn-secondary" href={`https://wa.me/2348029864569?text=${encodeURIComponent(`Hello, following up on inquiry ${selected.reference}.`)}`} target="_blank" rel="noopener noreferrer">Reply on WhatsApp</a>
+          {isValidWhatsAppNumber(toWhatsAppDigits(selected.customer_phone || '')) ? (
+            <a className="btn-secondary" href={buildWhatsAppLink(toWhatsAppDigits(selected.customer_phone), `Hello, following up on inquiry ${selected.reference}.`)} target="_blank" rel="noopener noreferrer">Reply on WhatsApp</a>
+          ) : (
+            <p className="text-sm text-muted">No WhatsApp number was given — reply by email to {selected.customer_email}.</p>
+          )}
         </div>
       ) : null}
 
