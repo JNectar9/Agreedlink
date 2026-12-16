@@ -82,9 +82,14 @@ export default function ContactPage({ searchParams }: { searchParams: { error?: 
                 </div>
                 <div><label htmlFor="subject" className="label">Subject</label><input id="subject" name="subject" required minLength={2} maxLength={150} placeholder="e.g. My client cannot open the approval link" className="input" /></div>
               </div>
+              <div>
+                <label htmlFor="phone" className="label">WhatsApp number (optional)</label>
+                <input id="phone" name="phone" type="tel" maxLength={20} autoComplete="tel" placeholder="+234 802 986 4569" className="input" />
+                <p className="hint">So we can reply to you on WhatsApp. Leave it blank if you prefer email.</p>
+              </div>
               <div><label htmlFor="message" className="label">Message</label><textarea id="message" name="message" required minLength={10} maxLength={5000} rows={5} className="input" /></div>
               <SubmitButton pendingText="Sending…">Send inquiry</SubmitButton>
-              <p className="hint">We store your name, email, and message so we can reply. See the Privacy Policy.</p>
+              <p className="hint">We store your name, email, phone number (if given), and message so we can reply. See the Privacy Policy.</p>
             </form>
           )}
           <p className="mt-4 flex items-start gap-2 text-xs text-muted"><Clock size={14} className="mt-0.5 shrink-0" aria-hidden="true" /> We do not promise a response time. For anything urgent about an agreement, contact the person who sent it to you.</p>
