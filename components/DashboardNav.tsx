@@ -21,7 +21,8 @@ const items: Item[] = [
 ];
 
 const adminItems: Item[] = [
-  { href: '/dashboard/admin/subscriptions', label: 'Admin: subscriptions', short: 'Admin', Icon: ShieldCheck, bottom: false },
+  { href: '/dashboard/admin', label: 'Admin home', short: 'Admin', Icon: ShieldCheck, bottom: false },
+  { href: '/dashboard/admin/subscriptions', label: 'Admin: subscriptions', short: 'Subscriptions', Icon: ShieldCheck, bottom: false },
   { href: '/dashboard/admin/affiliates', label: 'Admin: affiliates', short: 'Affiliates', Icon: HandCoins, bottom: false },
   { href: '/dashboard/admin/updates', label: 'Admin: platform updates', short: 'Updates', Icon: Bell, bottom: false },
   { href: '/dashboard/admin/support', label: 'Admin: support inbox', short: 'Support', Icon: Inbox, bottom: false },
