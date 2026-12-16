@@ -1,6 +1,7 @@
 'use server';
 import { redirect } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { createClient } from '@/lib/supabase/server';
 import { isServerConfigured } from '@/lib/env';
 import { checkSpamSignals, parseContactForm } from '@/lib/contact';
 
@@ -13,42 +14,36 @@ export async function sendContactAction(formData: FormData) {
   if (!checkSpamSignals(input, Date.now()).ok) back('error', 'Please wait a few seconds after opening the page, then send again.');
   const parsed = parseContactForm(input);
   if (!parsed.ok) back('error', parsed.error);
-  if (!isServerConfigured()) back('error', 'Messages cannot be saved right now. Please email or WhatsApp us instead.');
+  if (!isServerConfigured()) back('error', 'Messages cannot be saved right now. Please message us on WhatsApp instead.');
+
+  // The signed-in user is attached when there is one; anonymous visitors can
+  // still submit — the ticket is theirs by reference number, and nobody can
+  // read another customer's tickets (RLS + admin-only inbox).
+  let userId: string | null = null;
+  try {
+    const {
+      data: { user }
+    } = await createClient().auth.getUser();
+    userId = user?.id ?? null;
+  } catch {
+    userId = null;
+  }
 
   const admin = createAdminClient();
-  const { data, error } = await admin.rpc('submit_contact_message', {
+  const { data, error } = await admin.rpc('submit_support_ticket', {
     p_name: parsed.data.name,
     p_email: parsed.data.email,
+    p_category: parsed.data.category,
     p_subject: parsed.data.subject,
-    p_message: parsed.data.message
+    p_description: parsed.data.message,
+    p_source: 'contact_form',
+    p_agreement_reference: null,
+    p_chat_summary: null,
+    p_user_id: userId
   });
   if (error || !data?.ok) {
     const limited = data?.error === 'rate_limited' || data?.error === 'busy';
-    back('error', limited ? 'Too many messages were sent recently. Please try again later or use email or WhatsApp.' : 'Your message could not be saved. Please email or WhatsApp us instead.');
+    back('error', limited ? 'Too many messages were sent recently. Please try again later or use WhatsApp.' : 'Your message could not be saved. Please try again or use WhatsApp.');
   }
-
-  // Optional email notification to JNectar. Only used when a provider is configured; failure never
-  // changes the result because the message is already saved.
-  const key = process.env.RESEND_API_KEY;
-  const to = process.env.CONTACT_TO_EMAIL;
-  const from = process.env.CONTACT_FROM_EMAIL;
-  if (key && to && from) {
-    try {
-      const res = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          from,
-          to: [to],
-          reply_to: parsed.data.email,
-          subject: `AgreedLink contact: ${(parsed.data.subject || 'New message').slice(0, 100)}`,
-          text: `From: ${parsed.data.name} <${parsed.data.email}>\n\n${parsed.data.message}`
-        })
-      });
-      if (res.ok) await admin.from('contact_messages').update({ notified_at: new Date().toISOString() }).eq('id', data.id);
-    } catch {
-      // Notification is best effort.
-    }
-  }
-  back('sent', '1');
+  back('sent', String(data.reference));
 }
