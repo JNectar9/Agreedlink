@@ -52,7 +52,8 @@ const CHECKOUT_ERRORS: Record<string, string> = {
   deposit_already_paid: 'The deposit for this agreement has already been paid.',
   deposit_pending: 'There is already a deposit payment in progress for this agreement. Please wait for it to finish.',
   invalid_state: 'That payment is not available for this agreement right now.',
-  not_found: 'We could not find your account. Please sign in again.'
+  not_found: 'We could not find your account. Please sign in again.',
+  paystack_transactions_currency_check: 'Card payment is not available in this currency yet. Please use naira or dollars.'
 };
 
 export function checkoutErrorCopy(error: { message?: string; code?: string } | null | undefined): string {
@@ -67,15 +68,21 @@ export function checkoutErrorCopy(error: { message?: string; code?: string } | n
 
 export type InitializeResult = { ok: true; authorizationUrl: string } | { ok: false; message: string };
 
-/** Creates the Paystack transaction. The amount is the server-side NGN price in kobo. */
+/** Creates the Paystack transaction. The amount is the server-side price in minor units, in the given currency (naira unless stated). */
 export async function initializePaystackTransaction(
   args: {
     secret: string;
     email: string;
     amountMinor: number;
+    /** Currency Paystack should charge in, e.g. 'NGN' or 'USD'. Defaults to 'NGN'. */
+    currency?: string;
     reference: string;
     callbackUrl: string;
     metadata: Record<string, string>;
+    /** Paystack subaccount code: the payment is split to this subaccount. Only deposits use it. */
+    subaccount?: string;
+    /** Who bears the Paystack card fee. 'subaccount' for deposits, so the fee comes out of the freelancer's share. */
+    bearer?: 'account' | 'subaccount';
   },
   fetchImpl: typeof fetch = fetch,
   timeoutMs = 15_000
@@ -89,10 +96,12 @@ export async function initializePaystackTransaction(
       body: JSON.stringify({
         email: args.email,
         amount: args.amountMinor,
-        currency: 'NGN',
+        currency: args.currency ?? 'NGN',
         reference: args.reference,
         callback_url: args.callbackUrl,
-        metadata: args.metadata
+        metadata: args.metadata,
+        ...(args.subaccount ? { subaccount: args.subaccount } : {}),
+        ...(args.bearer ? { bearer: args.bearer } : {})
       }),
       cache: 'no-store',
       signal: controller.signal
