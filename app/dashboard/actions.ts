@@ -1,11 +1,13 @@
 'use server';
 import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { defaultExpiry, encryptToken, generateToken, hashToken } from '@/lib/tokens';
 import { parseAgreementForm } from '@/lib/validation';
 import { parseChangeProposal } from '@/lib/change-request';
 import { processPendingDepositRefund } from '@/lib/deposit-refunds';
-import { isCurrencyCode } from '@/lib/money';
+import { isPaystackCurrency } from '@/lib/money';
+import { createSubaccount, resolveAccount, updateSubaccount } from '@/lib/paystack-subaccounts';
 import { normalizePhone } from '@/lib/auth-validation';
 import { isValidTimeZone } from '@/lib/time';
 import { errorCopy, en } from '@/messages/en';
@@ -160,7 +162,7 @@ export async function updateSettingsAction(formData: FormData) {
 
   if (displayName.length > 120 || businessName.length > 120) fail('Names must be 120 characters or fewer.');
   if (!isValidTimeZone(timezone)) fail('Choose a valid time zone.');
-  if (!isCurrencyCode(currency)) fail('Choose a valid currency from the list.');
+  if (!isPaystackCurrency(currency)) fail('Choose a currency Paystack supports: NGN, USD, GHS, KES or ZAR.');
   if (businessEmail && (!/^\S+@\S+\.\S+$/.test(businessEmail) || businessEmail.length > 254)) fail('Enter a valid business email or leave it empty.');
   if (businessPhone.length > 40 || !/^[0-9+()\-\s]*$/.test(businessPhone)) fail('Phone numbers may contain digits, spaces, + ( ) and - only.');
   if (businessWebsite && (!/^https?:\/\/[^\s]+$/i.test(businessWebsite) || businessWebsite.length > 200)) fail('The website must start with http:// or https://.');
@@ -199,6 +201,99 @@ export async function updateSettingsAction(formData: FormData) {
     .eq('id', user.id);
   if (whatsappError) go('/dashboard/settings', 'error', 'Settings saved, but WhatsApp preferences could not be saved. Run the latest database migration (20261116) and try again.');
   go('/dashboard/settings', 'ok', 'Settings saved.');
+}
+
+export type PayoutVerifyResult = { ok: true; accountName: string } | { ok: false; error: string };
+export type PayoutConfirmResult = { ok: true } | { ok: false; error: string };
+
+function payoutError(message: string, transient: boolean): string {
+  return transient ? 'Paystack could not be reached. Please try again in a moment.' : message;
+}
+
+async function payoutProfile(supabase: ReturnType<typeof createClient>, userId: string) {
+  const { data } = await supabase
+    .from('profiles')
+    .select('default_currency, business_name, display_name, paystack_subaccount_code')
+    .eq('id', userId)
+    .maybeSingle();
+  return (data ?? {}) as {
+    default_currency?: string;
+    business_name?: string;
+    display_name?: string;
+    paystack_subaccount_code?: string;
+  };
+}
+
+/**
+ * Resolves the freelancer's bank account with Paystack and returns the account
+ * holder's name, so they can check it before saving. Nothing is stored yet.
+ * The bank list is for the freelancer's own default currency.
+ */
+export async function verifyPayoutAccountAction(bankCode: string, accountNumber: string): Promise<PayoutVerifyResult> {
+  const { supabase, user } = await session();
+  const secret = process.env.PAYSTACK_SECRET_KEY;
+  if (!secret) return { ok: false, error: 'Bank payouts are not set up yet. Please contact support.' };
+  const profile = await payoutProfile(supabase, user.id);
+  const currency = String(profile.default_currency ?? 'USD').toUpperCase();
+  if (!isPaystackCurrency(currency)) {
+    return { ok: false, error: 'Choose a currency Paystack supports in Settings first: NGN, USD, GHS, KES or ZAR.' };
+  }
+  const result = await resolveAccount({ secret, accountNumber, bankCode });
+  if (!result.ok) return { ok: false, error: payoutError(result.message, result.transient) };
+  return { ok: true, accountName: result.accountName };
+}
+
+/**
+ * Saves the freelancer's bank payout details. Re-verifies the account with
+ * Paystack first, so a changed account number cannot slip through, then
+ * creates a Paystack subaccount — or updates the existing one — with a 0%
+ * share for AgreedLink. The whole deposit goes to the freelancer's bank,
+ * minus Paystack's card fee. Only the last 4 digits are stored.
+ */
+export async function confirmPayoutAction(
+  bankCode: string,
+  bankName: string,
+  accountNumber: string,
+  confirmedName: string
+): Promise<PayoutConfirmResult> {
+  const { supabase, user } = await session();
+  const secret = process.env.PAYSTACK_SECRET_KEY;
+  if (!secret) return { ok: false, error: 'Bank payouts are not set up yet. Please contact support.' };
+  const profile = await payoutProfile(supabase, user.id);
+  const currency = String(profile.default_currency ?? 'USD').toUpperCase();
+  if (!isPaystackCurrency(currency)) {
+    return { ok: false, error: 'Choose a currency Paystack supports in Settings first: NGN, USD, GHS, KES or ZAR.' };
+  }
+  const cleanBankName = bankName.trim().slice(0, 120);
+  if (!bankCode.trim() || !cleanBankName) return { ok: false, error: 'Choose a bank.' };
+  // Re-verify: the account number comes from the browser, so check it again before saving.
+  const resolved = await resolveAccount({ secret, accountNumber, bankCode });
+  if (!resolved.ok) return { ok: false, error: payoutError(resolved.message, resolved.transient) };
+  if (resolved.accountName !== confirmedName.trim()) return { ok: false, error: 'The account name changed. Verify the account again.' };
+  const businessName = (profile.business_name || profile.display_name || 'Freelancer').trim().slice(0, 120);
+  const existing = String(profile.paystack_subaccount_code ?? '').trim();
+  let subaccountCode = existing;
+  if (existing) {
+    const updated = await updateSubaccount({ secret, subaccountCode: existing, bankCode, accountNumber });
+    if (!updated.ok) return { ok: false, error: payoutError(updated.message, updated.transient) };
+  } else {
+    const created = await createSubaccount({ secret, businessName, bankCode, accountNumber });
+    if (!created.ok) return { ok: false, error: payoutError(created.message, created.transient) };
+    subaccountCode = created.subaccountCode;
+  }
+  const { error } = await supabase
+    .from('profiles')
+    .update({
+      paystack_subaccount_code: subaccountCode,
+      payout_bank_name: cleanBankName,
+      payout_account_last4: accountNumber.trim().slice(-4),
+      payout_currency: currency,
+      payout_verified_at: new Date().toISOString()
+    })
+    .eq('id', user.id);
+  if (error) return { ok: false, error: 'Bank payouts could not be saved. Run the latest database migration (20261121) and try again.' };
+  revalidatePath('/dashboard/settings');
+  return { ok: true };
 }
 
 export async function cancelAgreementAction(agreementId: string) {
