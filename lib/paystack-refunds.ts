@@ -1,8 +1,10 @@
 // Calls Paystack's refund API, server-side only. The secret key is passed in by
 // the caller from the server environment (PAYSTACK_SECRET_KEY) — never in the browser.
-// A refund always goes back to the SAME card, for the FULL amount of the original
-// transaction. Paystack decides when the money lands back on the card; AgreedLink
-// never promises a landing time.
+// A refund always goes back to the SAME card. With no amount it is a FULL refund of
+// the original transaction; with an amount it is a PARTIAL refund of that amount
+// (Paystack's refund API takes an optional amount in minor units, and the amount
+// must not exceed the original transaction). Paystack decides when the money
+// lands back on the card; AgreedLink never promises a landing time.
 
 export type RefundResult =
   | { ok: true; status: 'processed' | 'pending'; paystackRefundId: string | null }
@@ -17,7 +19,7 @@ export type RefundResult =
  * refunded), so the caller should record the refund as failed.
  */
 export async function refundPaystackTransaction(
-  args: { secret: string; transaction: string },
+  args: { secret: string; transaction: string; amountMinor?: number },
   fetchImpl: typeof fetch = fetch,
   timeoutMs = 15_000
 ): Promise<RefundResult> {
@@ -28,7 +30,12 @@ export async function refundPaystackTransaction(
       method: 'POST',
       headers: { Authorization: `Bearer ${args.secret}`, 'Content-Type': 'application/json' },
       // No amount: a full refund of the original transaction, back to the same card.
-      body: JSON.stringify({ transaction: args.transaction }),
+      // With amountMinor: a partial refund of that amount, back to the same card.
+      body: JSON.stringify(
+        args.amountMinor && args.amountMinor > 0
+          ? { transaction: args.transaction, amount: args.amountMinor }
+          : { transaction: args.transaction }
+      ),
       cache: 'no-store',
       signal: controller.signal
     });
