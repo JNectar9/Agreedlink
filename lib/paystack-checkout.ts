@@ -51,6 +51,10 @@ const CHECKOUT_ERRORS: Record<string, string> = {
   agreement_not_found: 'We could not find that agreement.',
   deposit_already_paid: 'The deposit for this agreement has already been paid.',
   deposit_pending: 'There is already a deposit payment in progress for this agreement. Please wait for it to finish.',
+  balance_already_paid: 'The balance for this agreement has already been paid.',
+  balance_pending: 'There is already a balance payment in progress for this agreement. Please wait for it to finish.',
+  deposit_not_paid: 'The deposit has to be paid first, before the balance.',
+  balance_not_due: 'The balance is not due yet. It can be paid once it is due.',
   invalid_state: 'That payment is not available for this agreement right now.',
   not_found: 'We could not find your account. Please sign in again.',
   paystack_transactions_currency_check: 'Card payment is not available in this currency yet. Please use naira or dollars.'
