@@ -74,6 +74,42 @@ export type ChangeRow = {
   decided_email_matches?: boolean | null;
 };
 
+export type SettlementRow = {
+  id: string;
+  agreement_id: string;
+  kind: 'request' | 'proposal';
+  proposed_by: 'creator' | 'customer';
+  proposed_by_name: string;
+  refund_minor: number | null;
+  work_completed_minor: number;
+  expenses_minor: number;
+  message: string;
+  status: 'open' | 'accepted' | 'rejected' | 'superseded' | 'disputed';
+  created_at: string;
+  decided_at: string | null;
+};
+
+export type DisputeRow = {
+  id: string;
+  agreement_id: string;
+  raised_by: 'creator' | 'customer';
+  raised_by_name: string;
+  reason: string;
+  statement: string;
+  status: 'open' | 'resolved';
+  resolution: string | null;
+  created_at: string;
+  resolved_at: string | null;
+};
+
+export type BalancePaymentRow = {
+  agreement_id: string;
+  amount_minor: number;
+  currency: string;
+  reference: string;
+  paid_at: string;
+};
+
 export const OPEN_CHANGE = ['pending', 'clarification_requested'];
 /** Agreements in these statuses count toward the plan's active-agreement limit. */
 export const ACTIVE_STATUSES = ['draft', 'awaiting_approval', 'approved'];
