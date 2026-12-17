@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { chargeEventKey, isPlausibleReference, isValidPaystackSignature, verifyPaystackTransaction } from '@/lib/paystack';
 import { REVERSAL_EVENTS, reversalReference } from '@/lib/paystack-charges';
 import { recordAffiliateCommission } from '@/lib/affiliate-commission';
+import { appendProofRecordOnce } from '@/lib/proof';
 
 // Paystack calls this URL server to server. It carries no login cookie, so it is deliberately outside /dashboard
 // (the middleware only guards /dashboard, /portal and /affiliate). Its protection is the HMAC SHA-512 signature below.
@@ -66,6 +67,19 @@ async function handleReversal(db: Db, event: { data?: unknown }, eventType: stri
   // only marks a row that is not already 'refunded'.
   if (eventType === 'refund.processed') {
     await db.rpc('confirm_deposit_refund', { p_transaction_reference: txRef });
+    // Lock the refund into the proof chain. A failed append is logged, never
+    // allowed to fail the webhook: the refund is already confirmed.
+    const { data: txRow } = await db.from('paystack_transactions').select('agreement_id, amount_minor, currency').eq('reference', txRef).maybeSingle();
+    const tx = txRow as { agreement_id?: string | null; amount_minor?: number; currency?: string } | null;
+    if (tx?.agreement_id) {
+      await appendProofRecordOnce({
+        agreementId: String(tx.agreement_id),
+        eventType: 'deposit_refunded',
+        actorType: 'system',
+        detail: { amount_minor: Number(tx.amount_minor ?? 0), currency: String(tx.currency ?? 'NGN'), reference: txRef },
+        dedupeKey: txRef
+      }, db);
+    }
   }
   return await finishEvent(db, eventKey, 'processed', 200);
 }
@@ -155,6 +169,22 @@ export async function POST(req: NextRequest) {
     }
 
     if (outcome === 'activated' || outcome === 'already_processed' || outcome === 'credits_granted' || outcome === 'deposit_recorded') {
+      // Lock a paid deposit into the proof chain. The return page does the
+      // same independently; the dedupe key keeps only one row. A failed append
+      // is logged, never allowed to fail the webhook: the payment is recorded.
+      if (outcome === 'deposit_recorded' || outcome === 'already_processed') {
+        const { data: txRow } = await db.from('paystack_transactions').select('plan, agreement_id, amount_minor, currency').eq('reference', reference).maybeSingle();
+        const tx = txRow as { plan?: string; agreement_id?: string | null; amount_minor?: number; currency?: string } | null;
+        if (tx?.plan === 'deposit' && tx.agreement_id) {
+          await appendProofRecordOnce({
+            agreementId: String(tx.agreement_id),
+            eventType: 'deposit_paid',
+            actorType: 'customer',
+            detail: { amount_minor: Number(tx.amount_minor ?? 0), currency: String(tx.currency ?? 'NGN'), reference },
+            dedupeKey: reference
+          }, db);
+        }
+      }
       // 7. Affiliate commission, only for subscription plans (pro/premium). A deposit is
       //    the client's money for the freelancer, not AgreedLink revenue, and a
       //    per-agreement credit is not a subscription sale, so no commission is recorded
