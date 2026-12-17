@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, ExternalLink, History, Image as ImageIcon, MessageSquare, RefreshCw, ShieldOff, TrendingUp } from 'lucide-react';
+import { ArrowLeft, ExternalLink, FileText, History, Image as ImageIcon, MessageSquare, RefreshCw, ShieldCheck, ShieldOff, TrendingUp } from 'lucide-react';
 import { requireSession, displayStatus, OPEN_CHANGE, type AgreementRow, type ChangeRow } from '@/lib/data';
 import { customerUrl } from '@/lib/links';
 import { compareTerms, priceDifference, pricingLabel, type Terms } from '@/lib/terms';
@@ -11,6 +11,8 @@ import { randomUUID } from 'node:crypto';
 import { EXTRA_REVISION_NGN_MINOR } from '@/lib/plans';
 import { describeIdentity } from '@/lib/identity';
 import { buildChangeShareMessage } from '@/lib/share-change';
+import { compromisedChain, maskPhone, proofEventLabel, type ProofRecord } from '@/lib/proof';
+import { proofHashShort } from '@/lib/proof-pdf';
 import { ChangeCalculator } from '@/components/ChangeCalculator';
 import { ChangeHistory } from '@/components/ChangeHistory';
 import { PictureGallery, type GalleryPicture } from '@/components/ImageLightbox';
@@ -25,7 +27,7 @@ import { AgreementTools } from '@/components/AgreementTools';
 import { ShareReview } from '@/components/ShareReview';
 import { ComparisonTable } from '@/components/ComparisonTable';
 import {
-  cancelAgreementAction, completeAgreementAction, postProgressUpdateAction, proposeChangeAction, regenerateLinkAction, retryDepositRefundAction, revokeLinkAction, withdrawChangeAction
+  cancelAgreementAction, completeAgreementAction, postProgressUpdateAction, proposeChangeAction, regenerateLinkAction, reverifyProofAction, retryDepositRefundAction, revokeLinkAction, withdrawChangeAction
 } from '../../actions';
 
 export const dynamic = 'force-dynamic';
@@ -44,7 +46,7 @@ export default async function AgreementPage({ params, searchParams }: { params: 
   if (!row) notFound();
   const a = row as AgreementRow;
 
-  const [versionsRes, changesRes, eventsRes, linkRes, approvalsRes, messagesRes, attachmentsRes, limitsRes, depositRes, progressRes, refundRes] = await Promise.all([
+  const [versionsRes, changesRes, eventsRes, linkRes, approvalsRes, messagesRes, attachmentsRes, limitsRes, depositRes, progressRes, refundRes, proofRes] = await Promise.all([
     supabase.from('agreement_versions').select('version_number, terms, change_request_id').eq('agreement_id', a.id),
     supabase.from('change_requests').select('*').eq('agreement_id', a.id).order('created_at', { ascending: false }),
     supabase.from('agreement_events').select('*').eq('agreement_id', a.id).order('id', { ascending: false }),
@@ -55,7 +57,10 @@ export default async function AgreementPage({ params, searchParams }: { params: 
     supabase.rpc('my_attachment_limits'),
     supabase.from('agreement_deposits').select('amount_minor, currency, paid_at').eq('agreement_id', a.id).maybeSingle(),
     supabase.from('agreement_progress_updates').select('id, body, percent, created_at').eq('agreement_id', a.id).order('created_at', { ascending: false }),
-    supabase.from('agreement_deposit_refunds').select('amount_minor, currency, status, error, processed_at').eq('agreement_id', a.id).maybeSingle()
+    supabase.from('agreement_deposit_refunds').select('amount_minor, currency, status, error, processed_at').eq('agreement_id', a.id).maybeSingle(),
+    // The proof table arrives with migration 20261122; before it runs this
+    // query fails and the proof section shows no records, never an error page.
+    supabase.from('proof_records').select('*').eq('agreement_id', a.id).order('id', { ascending: true })
   ]);
 
   const current = (versionsRes.data ?? []).find((v) => v.version_number === a.current_version)?.terms as Terms | undefined;
@@ -92,6 +97,11 @@ export default async function AgreementPage({ params, searchParams }: { params: 
   const progressUpdates = (progressRes.data ?? []) as ProgressRow[];
   const progressPercent = progressUpdates.length > 0 ? progressUpdates[0].percent : 0;
   const canPostProgress = a.status === 'approved' || a.status === 'completed';
+
+  // Verified proof: the hash-chained ledger for this agreement. The chain is
+  // recomputed on every load, so the status shown here is always fresh.
+  const proofRecords = (proofRes.data ?? []) as ProofRecord[];
+  const chain = compromisedChain(proofRecords);
 
   // Pictures: same query as the attachments page. Private files are loaded here (owner view) but are
   // never counted as visible to the client.
@@ -164,6 +174,38 @@ export default async function AgreementPage({ params, searchParams }: { params: 
           {current.excluded_work ? <div className="sm:col-span-2"><dt className="font-medium text-navy">Work not included</dt><dd className="whitespace-pre-wrap">{current.excluded_work}</dd></div> : null}
           {current.payment_terms_text ? <div className="sm:col-span-2"><dt className="font-medium text-navy">Payment terms (information only)</dt><dd className="whitespace-pre-wrap">{current.payment_terms_text}</dd></div> : null}
         </dl>
+      </section>
+
+      <section className="card" aria-labelledby="proof-h">
+        <h2 id="proof-h" className="flex items-center gap-2 text-lg"><ShieldCheck size={18} aria-hidden="true" /> Verified proof</h2>
+        <p className="mt-1 text-sm text-muted">Every approval, change and payment is locked into a fingerprint chain. If a record is changed after the fact, the chain check fails.</p>
+        {proofRecords.length === 0 ? (
+          <p className="mt-3 text-sm text-muted">No locked records yet. This agreement was created before verified proof was added — the PDF below is built from the agreement history instead.</p>
+        ) : (
+          <>
+            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-4">
+              <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Verification</dt><dd className="font-semibold text-navy">{chain.verified ? 'Verified by WhatsApp code' : 'Not verified by code'}</dd></div>
+              <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Chain check</dt><dd className={`font-semibold ${chain.ok ? 'text-ok' : 'text-bad'}`}>{chain.ok ? 'Intact' : 'FAILED — a record was changed'}</dd></div>
+              <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Changes detected</dt><dd className="font-semibold text-navy">{chain.changeCount}</dd></div>
+              <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Proof strength</dt><dd className="font-semibold text-navy">{chain.strength}</dd></div>
+            </dl>
+            <p className="mt-3 text-xs text-muted">Final fingerprint: <code className="break-all">{chain.lastHash ?? '—'}</code></p>
+            <ol className="mt-4 space-y-3 border-l-2 border-line pl-4">
+              {[...proofRecords].reverse().slice(0, 8).map((r) => (
+                <li key={r.id} className="text-sm">
+                  <p className="font-semibold text-navy">{proofEventLabel(r.event_type)}{r.version_number !== null ? ` (v${r.version_number})` : ''}</p>
+                  <p className="text-muted">{formatDateTime(r.created_at, tz)}{r.actor_name ? ` · ${r.actor_name}` : ''}{r.verification_method === 'whatsapp_code' ? ` · WhatsApp code to ${maskPhone(r.verified_phone)}` : ''}</p>
+                  <p className="text-xs text-muted">Fingerprint {proofHashShort(r.hash)}</p>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+        <div className="mt-4 flex flex-wrap gap-2">
+          <a href={`/dashboard/agreements/${a.id}/proof`} className="btn-secondary inline-flex items-center gap-2"><FileText size={16} aria-hidden="true" /> Download proof PDF</a>
+          <form action={reverifyProofAction.bind(null, a.id)}><SubmitButton variant="secondary"><RefreshCw size={16} aria-hidden="true" /> Re-check all records</SubmitButton></form>
+        </div>
+        <p className="mt-2 text-xs text-muted">This is proof of approval, not a legal signature or an identity-document check. The PDF is available on all plans, including trial.</p>
       </section>
 
       <section className="card" aria-labelledby="pictures-h">
