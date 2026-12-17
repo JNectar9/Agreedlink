@@ -31,7 +31,15 @@ export const WHATSAPP_TEMPLATES = {
   agreedlink_change_proposal: 'A proposed change to an agreement, with the new total and a link to review it.',
   // Confirmation that a change was approved on WhatsApp. The whole message is
   // the template body parameter ({{1}}).
-  agreedlink_change_approved: 'Confirmation that a change was approved on WhatsApp, with the new total.'
+  agreedlink_change_approved: 'Confirmation that a change was approved on WhatsApp, with the new total.',
+  // Confirmation that a balance was paid. The whole message is the template body parameter ({{1}}).
+  agreedlink_balance_paid: 'Confirmation that the balance on an agreement was paid, with the amount.',
+  // A settlement proposal sent on WhatsApp, with the refund figure and a link to review it.
+  agreedlink_settlement_proposed: 'A proposed settlement on a cancelled agreement, with the refund figure and a link to review it.',
+  // Confirmation that a settlement was agreed on WhatsApp, with the refund figure.
+  agreedlink_settlement_agreed: 'Confirmation that a settlement was agreed, with the refund figure.',
+  // A dispute was raised on an agreement, with the reason and a link to the agreement.
+  agreedlink_dispute_raised: 'A dispute was raised on an agreement, with the reason and a link to review it.'
 } as const;
 
 export type WhatsAppTemplate = keyof typeof WHATSAPP_TEMPLATES;
