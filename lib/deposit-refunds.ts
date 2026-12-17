@@ -15,6 +15,7 @@
 //      or a refund that actually went through would be shown as failed.
 import { createAdminClient } from '@/lib/supabase/admin';
 import { refundPaystackTransaction } from '@/lib/paystack-refunds';
+import { appendProofRecordOnce } from '@/lib/proof';
 
 export type DepositRefundOutcome =
   | { status: 'none' }
@@ -67,6 +68,15 @@ export async function processPendingDepositRefund(agreementId: string): Promise<
       p_agreement: agreementId,
       p_status: 'refunded',
       p_paystack_refund_id: result.paystackRefundId
+    });
+    // Lock the refund into the proof chain. A failed append is logged, never
+    // shown as a failed refund: the refund already went through.
+    await appendProofRecordOnce({
+      agreementId,
+      eventType: 'deposit_refunded',
+      actorType: 'system',
+      detail: { amount_minor: Number(claim.amount_minor ?? 0), currency: String(claim.currency ?? 'NGN'), reference },
+      dedupeKey: reference
     });
     return { status: 'refunded' };
   }
