@@ -241,3 +241,55 @@ export function buildMessageReceivedText(): string {
 export function buildCodeOnPageText(): string {
   return `Please enter that code on the agreement page to approve. The code only works there.`;
 }
+
+export function buildBalancePaidBody(p: { project: string; currency: string; paidMinor: number; totalMinor: number }): string {
+  return [
+    `Balance paid for "${p.project}": ${formatMinorSafe(p.paidMinor, p.currency)}.`,
+    `Paid in full — ${formatMinorSafe(p.totalMinor, p.currency)} in total.`,
+    `Thank you.`
+  ].join('\n');
+}
+
+export function buildBalanceDueBody(p: { project: string; currency: string; balanceMinor: number; dueLabel: string; url: string }): string {
+  return [
+    `The balance for "${p.project}" is now due: ${formatMinorSafe(p.balanceMinor, p.currency)} (${p.dueLabel}).`,
+    ``,
+    `Pay it here:`,
+    p.url
+  ].join('\n');
+}
+
+export function buildSettlementProposedBody(p: {
+  project: string;
+  currency: string;
+  refundMinor: number;
+  workMinor: number;
+  expensesMinor: number;
+  url: string;
+}): string {
+  return [
+    `A settlement was proposed for "${p.project}":`,
+    `Refund: ${formatMinorSafe(p.refundMinor, p.currency)} (work ${formatMinorSafe(p.workMinor, p.currency)}, expenses ${formatMinorSafe(p.expensesMinor, p.currency)}).`,
+    ``,
+    `Review it and decide here — nothing moves until both sides agree:`,
+    p.url
+  ].join('\n');
+}
+
+export function buildSettlementAgreedBody(p: { project: string; currency: string; refundMinor: number }): string {
+  return [
+    `Settlement agreed for "${p.project}".`,
+    ``,
+    `Refund: ${formatMinorSafe(p.refundMinor, p.currency)} — on its way back to the card it was paid with.`,
+    `The agreement is now closed.`
+  ].join('\n');
+}
+
+export function buildDisputeRaisedBody(p: { project: string; reason: string; url: string }): string {
+  return [
+    `A dispute was raised on "${p.project}": ${p.reason}.`,
+    ``,
+    `No refund moves while a dispute is open. Review it here:`,
+    p.url
+  ].join('\n');
+}
