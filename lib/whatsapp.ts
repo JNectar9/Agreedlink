@@ -12,7 +12,7 @@ import 'server-only';
  * Every template takes one body parameter, {{1}}, which carries the message text.
  */
 
-/** The 9 AgreedLink WhatsApp templates, with a one-line description each. */
+/** The AgreedLink WhatsApp templates, with a one-line description each. */
 export const WHATSAPP_TEMPLATES = {
   agreedlink_progress_update: 'A work-progress update was posted on an agreement.',
   agreedlink_deadline_reminder: 'A reminder that an agreement deadline is coming up.',
@@ -25,7 +25,13 @@ export const WHATSAPP_TEMPLATES = {
   // A 6-digit code that proves an approval. The code itself is the template body
   // parameter ({{1}}). Jacob must create this template in Meta Business Suite
   // before WhatsApp codes can be sent.
-  agreedlink_verification_code: 'A 6-digit code that proves an approval. The code itself is the template body parameter.'
+  agreedlink_verification_code: 'A 6-digit code that proves an approval. The code itself is the template body parameter.',
+  // A change proposal sent on WhatsApp, with the new total and a link to the
+  // full proposal. The whole message is the template body parameter ({{1}}).
+  agreedlink_change_proposal: 'A proposed change to an agreement, with the new total and a link to review it.',
+  // Confirmation that a change was approved on WhatsApp. The whole message is
+  // the template body parameter ({{1}}).
+  agreedlink_change_approved: 'Confirmation that a change was approved on WhatsApp, with the new total.'
 } as const;
 
 export type WhatsAppTemplate = keyof typeof WHATSAPP_TEMPLATES;
@@ -72,6 +78,101 @@ export type WhatsAppSendResult = { ok: true; messageId: string } | { ok: false; 
 const GRAPH_VERSION = 'v20.0';
 const SEND_TIMEOUT_MS = 15_000;
 
+/**
+ * Sends one free-form text message through the WhatsApp Business Cloud API.
+ * Only works inside the 24-hour window after the customer last messaged
+ * (Meta rejects it outside the window). Use it for short replies inside an
+ * active conversation — a wrong-code note, a link to the full proposal, a
+ * thank-you. Anything that must arrive any time goes through a template.
+ * Same timeout rule as templates: a timeout is never a definite failure.
+ */
+export async function sendWhatsAppText(
+  phone: string,
+  text: string,
+  phoneNumberIdOverride?: string
+): Promise<WhatsAppSendResult> {
+  const token = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+  const phoneNumberId = phoneNumberIdOverride?.trim() || process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+  if (!token || !phoneNumberId) return { ok: false, error: 'WhatsApp is not connected.' };
+  const to = phone.replace(/\D/g, '');
+  if (!/^[1-9]\d{7,14}$/.test(to)) return { ok: false, error: 'Invalid WhatsApp number.' };
+  const body = text.trim().slice(0, 4000);
+  if (!body) return { ok: false, error: 'Empty message.' };
+  return postWhatsAppMessage(phoneNumberId, token, {
+    messaging_product: 'whatsapp',
+    to,
+    type: 'text',
+    text: { preview_url: false, body }
+  });
+}
+
+export type WhatsAppButton = { id: string; title: string };
+
+/**
+ * Sends an interactive message with up to 3 reply buttons (e.g. Approve
+ * change / See details / Reject). The customer taps one and WhatsApp sends
+ * the button id back to the webhook. Only works inside the 24-hour window
+ * after the customer last messaged — outside it Meta rejects the send and
+ * the caller falls back to a template message. Button titles are at most
+ * 20 characters and ids at most 256 characters (Meta limits).
+ */
+export async function sendWhatsAppInteractive(
+  phone: string,
+  body: string,
+  buttons: WhatsAppButton[],
+  phoneNumberIdOverride?: string
+): Promise<WhatsAppSendResult> {
+  const token = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+  const phoneNumberId = phoneNumberIdOverride?.trim() || process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+  if (!token || !phoneNumberId) return { ok: false, error: 'WhatsApp is not connected.' };
+  const to = phone.replace(/\D/g, '');
+  if (!/^[1-9]\d{7,14}$/.test(to)) return { ok: false, error: 'Invalid WhatsApp number.' };
+  const text = body.trim().slice(0, 1024);
+  if (!text) return { ok: false, error: 'Empty message.' };
+  const clean = buttons
+    .slice(0, 3)
+    .map((b) => ({ type: 'reply', reply: { id: String(b.id).slice(0, 256), title: String(b.title).slice(0, 20) } }));
+  if (clean.length === 0) return { ok: false, error: 'No buttons.' };
+  return postWhatsAppMessage(phoneNumberId, token, {
+    messaging_product: 'whatsapp',
+    to,
+    type: 'interactive',
+    interactive: { type: 'button', body: { text }, action: { buttons: clean } }
+  });
+}
+
+/** One POST to the WhatsApp Cloud API, with the same timeout rule as templates. */
+async function postWhatsAppMessage(
+  phoneNumberId: string,
+  token: string,
+  payload: Record<string, unknown>
+): Promise<WhatsAppSendResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
+  try {
+    const res = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${phoneNumberId}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller.signal
+    });
+    const data = (await res.json().catch(() => null)) as { messages?: { id?: string }[]; error?: { message?: string } } | null;
+    if (!res.ok) {
+      const detail = data?.error?.message?.slice(0, 300) || `WhatsApp returned ${res.status}.`;
+      return { ok: false, error: detail };
+    }
+    const messageId = data?.messages?.[0]?.id;
+    if (!messageId) return { ok: false, error: 'WhatsApp accepted the message but returned no message id.' };
+    return { ok: true, messageId };
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      return { ok: false, error: 'WhatsApp request timed out.', timeout: true };
+    }
+    return { ok: false, error: 'Could not reach WhatsApp.', timeout: true };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 /**
  * Sends one template message through the WhatsApp Business Cloud API.
  * `phone` is the recipient in international format (e.g. +234...); `body` is the
