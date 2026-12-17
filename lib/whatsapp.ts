@@ -12,7 +12,7 @@ import 'server-only';
  * Every template takes one body parameter, {{1}}, which carries the message text.
  */
 
-/** The 8 AgreedLink WhatsApp templates, with a one-line description each. */
+/** The 9 AgreedLink WhatsApp templates, with a one-line description each. */
 export const WHATSAPP_TEMPLATES = {
   agreedlink_progress_update: 'A work-progress update was posted on an agreement.',
   agreedlink_deadline_reminder: 'A reminder that an agreement deadline is coming up.',
@@ -21,7 +21,11 @@ export const WHATSAPP_TEMPLATES = {
   agreedlink_affiliate_click: 'A new click on an affiliate referral link.',
   agreedlink_affiliate_signup: 'A new signup through an affiliate referral link.',
   agreedlink_affiliate_payment: 'A commission was earned from an affiliate referral payment.',
-  agreedlink_platform_update: 'An announcement from AgreedLink to all users.'
+  agreedlink_platform_update: 'An announcement from AgreedLink to all users.',
+  // A 6-digit code that proves an approval. The code itself is the template body
+  // parameter ({{1}}). Jacob must create this template in Meta Business Suite
+  // before WhatsApp codes can be sent.
+  agreedlink_verification_code: 'A 6-digit code that proves an approval. The code itself is the template body parameter.'
 } as const;
 
 export type WhatsAppTemplate = keyof typeof WHATSAPP_TEMPLATES;
