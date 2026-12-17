@@ -26,10 +26,17 @@ export type ProofEventType =
   | 'deposit_paid'
   | 'deposit_refunded'
   | 'completed'
-  | 'cancelled';
+  | 'cancelled'
+  | 'balance_paid'
+  | 'settlement_proposed'
+  | 'settlement_agreed'
+  | 'settlement_rejected'
+  | 'cancellation_requested'
+  | 'dispute_raised'
+  | 'dispute_resolved';
 
 export type VerificationMethod = 'none' | 'whatsapp_code' | 'account';
-export type ProofPurpose = 'agreement_approval' | 'change_approval';
+export type ProofPurpose = 'agreement_approval' | 'change_approval' | 'settlement_approval';
 
 export type ProofRecord = {
   id: number;
@@ -71,7 +78,14 @@ export const PROOF_EVENT_LABELS: Record<ProofEventType, string> = {
   deposit_paid: 'Deposit paid',
   deposit_refunded: 'Deposit refunded',
   completed: 'Work completed',
-  cancelled: 'Agreement cancelled'
+  cancelled: 'Agreement cancelled',
+  balance_paid: 'Balance paid',
+  settlement_proposed: 'Settlement proposed',
+  settlement_agreed: 'Settlement agreed',
+  settlement_rejected: 'Settlement rejected',
+  cancellation_requested: 'Cancellation requested',
+  dispute_raised: 'Dispute raised',
+  dispute_resolved: 'Dispute resolved'
 };
 
 export function proofEventLabel(eventType: ProofEventType): string {
@@ -214,6 +228,7 @@ export type OtpRow = {
   id: string;
   agreement_id: string;
   change_request_id: string | null;
+  settlement_id?: string | null;
   purpose: ProofPurpose;
   phone: string;
   code_hash: string;
@@ -261,7 +276,7 @@ export function verifyOtpAttempt(row: OtpRow, agreementId: string, code: string,
 export type ProofTicket = {
   a: string; // agreement id
   p: ProofPurpose;
-  c: string | null; // change request id, for change approvals
+  c: string | null; // change request id, for change approvals, or settlement id, for settlement approvals
   w: string; // verified WhatsApp digits ('' when not verified)
   m: VerificationMethod; // 'whatsapp_code' or 'none'
   exp: number; // epoch ms
@@ -276,7 +291,7 @@ export function readProofTicket(token: string, secret?: string, now = Date.now()
     const parsed = JSON.parse(decryptToken(token, secret)) as Partial<ProofTicket>;
     if (
       typeof parsed.a !== 'string' ||
-      (parsed.p !== 'agreement_approval' && parsed.p !== 'change_approval') ||
+      (parsed.p !== 'agreement_approval' && parsed.p !== 'change_approval' && parsed.p !== 'settlement_approval') ||
       typeof parsed.m !== 'string' ||
       (parsed.m !== 'whatsapp_code' && parsed.m !== 'none') ||
       typeof parsed.exp !== 'number'
