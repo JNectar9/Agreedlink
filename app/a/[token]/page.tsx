@@ -205,7 +205,7 @@ export default async function CustomerPage({ params, searchParams }: { params: {
       // arrives with the notification migration; if it is missing the query fails
       // and the prompt below is shown, which is the safe side.
       const { data: me } = await supabase.from('profiles').select('whatsapp_opt_in').eq('id', user.id).maybeSingle();
-      whatsappOptedIn = (me as { whatsapp_opt_in?: boolean } | null)?.whatsapp_opt_in === true;
+      whatsappOptedIn = (me as { whatsapp_opt_in?: boolean | null })?.whatsapp_opt_in === true;
     }
   }
   const preview = searchParams.preview === '1';
@@ -407,7 +407,7 @@ export default async function CustomerPage({ params, searchParams }: { params: {
           <dl className="mt-3 space-y-2 text-sm">
             <div className="flex justify-between gap-4"><dt className="text-muted">Approved</dt><dd className="font-semibold text-navy">Waiting for approval</dd></div>
             <div className="flex justify-between gap-4"><dt className="text-muted">Date and time saved</dt><dd className="text-muted">—</dd></div>
-            <div className="flex justify-between gap-4"><dt className="text-muted">Identity</dt><dd className="text-muted">—</dd></div>
+            <div><dt className="text-muted">Identity</dt><dd className="text-muted">—</dd></div>
           </dl>
         )}
         <div className="mt-4 border-t border-line pt-4">
@@ -474,7 +474,7 @@ export default async function CustomerPage({ params, searchParams }: { params: {
       </section>
 
       {pendingAgreement ? (
-        <form action={decideAgreementAction.bind(null, token)} className="space-y-4 rounded-2xl border border-brand/20 bg-brand-soft/60 p-4">
+        <section className="space-y-4 rounded-2xl border border-brand/20 bg-brand-soft/60 p-4">
           <div className="flex items-start gap-2.5">
             <CheckCircle2 size={24} className="mt-0.5 shrink-0 text-navy" aria-hidden="true" />
             <div>
@@ -482,8 +482,9 @@ export default async function CustomerPage({ params, searchParams }: { params: {
               <p className="text-sm text-muted">Please confirm whether you agree with these details.</p>
             </div>
           </div>
-          <input type="hidden" name="version" value={view.version} />
-          {searchParams.ticket ? <input type="hidden" name="otp_ticket" value={searchParams.ticket} /> : null}
+          {/* Verification sits OUTSIDE the decision form: a form inside a form
+              is invalid HTML, and the browser silently drops the inner one, so
+              the "Continue without a code" button did nothing. */}
           <VerificationCard
             token={token}
             purpose="agreement_approval"
@@ -492,17 +493,21 @@ export default async function CustomerPage({ params, searchParams }: { params: {
             codeSent={codeSent && codePurpose === 'agreement_approval'}
             ticket={agreementTicket}
           />
-          <IdentityNote token={token} email={viewerEmail} />
-          <DecisionFields clarifyHint="Required if you request changes or ask a question. Optional if you decline." />
-          {preview ? null : (
-            <div className={STACK}>
-              <SubmitButton name="decision" value="approve" className="w-full">Approve agreement</SubmitButton>
-              <SubmitButton name="decision" value="clarify" variant="secondary" className={OUTLINE}>Request changes</SubmitButton>
-              <SubmitButton name="decision" value="decline" variant="secondary" className={SOFT}>Decline agreement</SubmitButton>
-            </div>
-          )}
-          <p className="text-center text-xs text-muted">Nothing is final until you choose.</p>
-        </form>
+          <form action={decideAgreementAction.bind(null, token)} className="space-y-4">
+            <input type="hidden" name="version" value={view.version} />
+            {searchParams.ticket ? <input type="hidden" name="otp_ticket" value={searchParams.ticket} /> : null}
+            <IdentityNote token={token} email={viewerEmail} />
+            <DecisionFields clarifyHint="Required if you request changes or ask a question. Optional if you decline." />
+            {preview ? null : (
+              <div className={STACK}>
+                <SubmitButton name="decision" value="approve" className="w-full">Approve agreement</SubmitButton>
+                <SubmitButton name="decision" value="clarify" variant="secondary" className={OUTLINE}>Request changes</SubmitButton>
+                <SubmitButton name="decision" value="decline" variant="secondary" className={SOFT}>Decline agreement</SubmitButton>
+              </div>
+            )}
+            <p className="text-center text-xs text-muted">Nothing is final until you choose.</p>
+          </form>
+        </section>
       ) : null}
 
       {view.status === 'approved' && view.change ? (
