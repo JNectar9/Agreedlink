@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isPaystackCurrency, parseMoneyToMinor } from './money';
 import type { Terms } from './terms';
+import type { DisputeReason } from './flexible-payments';
 
 export type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -37,7 +38,12 @@ const agreementSchema = z.object({
   excluded_work: optionalText(2000),
   additional_work_pricing: z.enum(['quote_first', 'hourly', 'fixed_per_item']),
   additional_work_price: optionalText(30),
-  payment_terms_text: optionalText(2000)
+  payment_terms_text: optionalText(2000),
+  deposit_percent: z.coerce.number().int().min(0).max(100).optional().default(50),
+  balance_due_trigger: z.enum(['on_completion', 'on_delivery', 'on_date']).optional().default('on_completion'),
+  balance_due_date: optionalDate,
+  cancellation_terms: z.enum(['fair_settlement', 'full_refund_before_work', 'deposit_covers_work', 'custom']).optional().default('fair_settlement'),
+  cancellation_terms_text: optionalText(2000)
 });
 
 export function parseAgreementForm(input: Record<string, unknown>): Result<{ terms: Terms }> {
@@ -50,6 +56,12 @@ export function parseAgreementForm(input: Record<string, unknown>): Result<{ ter
   }
   if (v.start_date && v.start_date > v.delivery_date) {
     return { ok: false, error: 'delivery date: must be on or after the start date.' };
+  }
+  if (v.balance_due_trigger === 'on_date' && !v.balance_due_date) {
+    return { ok: false, error: 'balance due date: choose the date the balance is due.' };
+  }
+  if (v.cancellation_terms === 'custom' && !v.cancellation_terms_text) {
+    return { ok: false, error: 'cancellation terms: write your own terms or choose one of the set options.' };
   }
   let extra: number | null = null;
   if (v.additional_work_pricing !== 'quote_first') {
@@ -75,7 +87,12 @@ export function parseAgreementForm(input: Record<string, unknown>): Result<{ ter
       excluded_work: v.excluded_work,
       additional_work_pricing: v.additional_work_pricing,
       additional_work_price_minor: extra,
-      payment_terms_text: v.payment_terms_text
+      payment_terms_text: v.payment_terms_text,
+      deposit_percent: v.deposit_percent,
+      balance_due_trigger: v.balance_due_trigger,
+      balance_due_date: v.balance_due_trigger === 'on_date' ? v.balance_due_date || null : null,
+      cancellation_terms: v.cancellation_terms,
+      cancellation_terms_text: v.cancellation_terms === 'custom' ? v.cancellation_terms_text : ''
     }
   };
 }
@@ -95,5 +112,48 @@ export function parseDecision(
   if (parsed.data.decision === 'clarify' && !parsed.data.message) {
     return { ok: false, error: 'message: tell us what you would like clarified.' };
   }
+  return { ok: true, ...parsed.data };
+}
+
+/** A name plus an optional message, e.g. the name on a settlement or dispute form. */
+export function parseNameMessage(input: Record<string, unknown>, messageRequired: boolean): Result<{ name: string; message: string }> {
+  const schema = z.object({ name: text(120, 1), message: optionalText(2000) });
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
+  if (messageRequired && !parsed.data.message) {
+    return { ok: false, error: 'message: write a short message so the other side knows why.' };
+  }
+  return { ok: true, ...parsed.data };
+}
+
+/** A settlement proposal: refund, work done and expenses, in the agreement's currency, plus the message behind the figure. */
+export function parseSettlementProposal(
+  input: Record<string, unknown>,
+  currency: string,
+  depositPaidMinor: number
+): Result<{ refundMinor: number; workMinor: number; expensesMinor: number; message: string; name: string }> {
+  const name = String(input.name ?? '').trim();
+  if (!name || name.length > 120) return { ok: false, error: 'name: enter your name so the proposal can be recorded.' };
+  const refund = parseMoneyToMinor(String(input.refund ?? ''), currency);
+  if (refund === null || refund < 0) return { ok: false, error: 'refund: enter an amount of 0 or more.' };
+  if (refund > depositPaidMinor) return { ok: false, error: 'refund: the refund cannot be more than the deposit paid.' };
+  const work = parseMoneyToMinor(String(input.work ?? ''), currency);
+  if (work === null || work < 0) return { ok: false, error: 'work completed: enter an amount of 0 or more.' };
+  const expenses = parseMoneyToMinor(String(input.expenses ?? ''), currency);
+  if (expenses === null || expenses < 0) return { ok: false, error: 'expenses: enter an amount of 0 or more.' };
+  const message = String(input.message ?? '').trim();
+  if (!message || message.length > 2000) return { ok: false, error: 'message: write a short message explaining the figure.' };
+  return { ok: true, refundMinor: refund, workMinor: work, expensesMinor: expenses, message, name };
+}
+
+/** Raising a dispute: a reason from the set list, plus the raiser's side in their own words. */
+export function parseDisputeForm(input: Record<string, unknown>): Result<{ reason: DisputeReason; statement: string; name: string }> {
+  const schema = z.object({
+    name: text(120, 1),
+    reason: z.enum(['refund_amount', 'work_completed', 'expenses', 'balance_payment', 'quality_delivery', 'other']),
+    statement: text(2000, 1)
+  });
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
   return { ok: true, ...parsed.data };
 }
