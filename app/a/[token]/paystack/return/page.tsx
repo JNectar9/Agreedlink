@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyPaystackTransaction } from '@/lib/paystack';
 import { formatMinorSafe } from '@/lib/money';
+import { appendProofRecordOnce } from '@/lib/proof';
 import { TOKEN_PATTERN } from '@/lib/tokens';
 
 export const metadata = { title: 'Deposit payment status', robots: { index: false, follow: false } };
@@ -58,6 +59,17 @@ export default async function DepositReturnPage({
       }
       const { data: reloaded } = await db.from('paystack_transactions').select('reference, status, plan, amount_minor, currency, agreement_id').eq('reference', reference).maybeSingle();
       tx = (reloaded ?? null) as Tx | null;
+      // Lock the deposit into the proof chain. The webhook does the same
+      // independently; the dedupe key keeps only one row.
+      if (tx?.status === 'success' && tx.plan === 'deposit' && tx.agreement_id) {
+        await appendProofRecordOnce({
+          agreementId: tx.agreement_id,
+          eventType: 'deposit_paid',
+          actorType: 'customer',
+          detail: { amount_minor: tx.amount_minor, currency: tx.currency, reference },
+          dedupeKey: reference
+        });
+      }
     }
   }
 
