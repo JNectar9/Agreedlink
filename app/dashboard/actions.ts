@@ -8,6 +8,7 @@ import { parseChangeProposal } from '@/lib/change-request';
 import { processPendingDepositRefund } from '@/lib/deposit-refunds';
 import { isPaystackCurrency } from '@/lib/money';
 import { appendProofRecord, loadProofRecords, proofDevice, verifyProofChain } from '@/lib/proof';
+import { sendChangeProposalWhatsApp } from '@/lib/whatsapp-change-flow';
 import { createSubaccount, resolveAccount, updateSubaccount } from '@/lib/paystack-subaccounts';
 import { normalizePhone } from '@/lib/auth-validation';
 import { isValidTimeZone } from '@/lib/time';
@@ -69,7 +70,7 @@ export async function createAgreementAction(formData: FormData) {
 export async function proposeChangeAction(agreementId: string, formData: FormData) {
   if (!UUID.test(agreementId)) redirect('/dashboard');
   const { supabase } = await session();
-  const { data: agreement } = await supabase.from('agreements').select('current_version').eq('id', agreementId).maybeSingle();
+  const { data: agreement } = await supabase.from('agreements').select('current_version, project_name').eq('id', agreementId).maybeSingle();
   if (!agreement) go('/dashboard', 'error', errorCopy('not_found'));
   const { data: version } = await supabase
     .from('agreement_versions')
@@ -80,7 +81,7 @@ export async function proposeChangeAction(agreementId: string, formData: FormDat
   if (!version) go(agreementPath(agreementId), 'error', errorCopy('not_found'));
   const parsed = parseChangeProposal(Object.fromEntries(formData), version.terms as Terms);
   if (!parsed.ok) go(agreementPath(agreementId), 'error', parsed.error);
-  const { error } = await supabase.rpc('propose_change', {
+  const { data: changeId, error } = await supabase.rpc('propose_change', {
     p_agreement: agreementId,
     p_description: parsed.description,
     p_reason: parsed.reason,
@@ -101,6 +102,28 @@ export async function proposeChangeAction(agreementId: string, formData: FormDat
     device: proofDevice(),
     detail: { amount_minor: parsed.proposed.amount_minor, currency: parsed.proposed.currency, version: agreement.current_version, description: parsed.description }
   });
+  // Tell the customer on WhatsApp, with Approve / See details / Reject
+  // buttons. Best-effort only: a missing number, or WhatsApp not set up yet,
+  // never fails the proposal — the link flow still works.
+  try {
+    const current = version.terms as Terms;
+    if (changeId) {
+      await sendChangeProposalWhatsApp({
+        agreementId,
+        changeId: String(changeId),
+        projectName: String(agreement.project_name ?? ''),
+        description: parsed.description,
+        currency: parsed.proposed.currency,
+        currentMinor: current.amount_minor,
+        newMinor: parsed.proposed.amount_minor,
+        deltaMinor: parsed.delta,
+        currentDate: current.delivery_date,
+        newDate: parsed.proposed.delivery_date
+      });
+    }
+  } catch (err) {
+    console.error('[propose-change] WhatsApp proposal send failed', err instanceof Error ? err.message : 'unknown error');
+  }
   go(agreementPath(agreementId), 'ok', 'Change proposed. It is pending until your customer decides. Share the message below so they can review it.');
 }
 
@@ -395,10 +418,10 @@ export async function cancelAgreementAction(agreementId: string) {
   // this is the server call to Paystack that actually sends it.
   const outcome = await processPendingDepositRefund(agreementId);
   if (outcome.status === 'refunded' || outcome.status === 'already_refunded') {
-    go(agreementPath(agreementId), 'ok', 'Agreement cancelled. The deposit was refunded to the client’s card.');
+    go(agreementPath(agreementId), 'ok', 'Agreement cancelled. The deposit was refunded to the client\u2019s card.');
   }
   if (outcome.status === 'processing') {
-    go(agreementPath(agreementId), 'ok', 'Agreement cancelled. The deposit refund is on its way back to the client’s card — Paystack confirms it when it lands.');
+    go(agreementPath(agreementId), 'ok', 'Agreement cancelled. The deposit refund is on its way back to the client\u2019s card — Paystack confirms it when it lands.');
   }
   if (outcome.status === 'failed') {
     go(agreementPath(agreementId), 'ok', 'Agreement cancelled. Refund failed — do it manually in Paystack. The customer link has stopped working.');
@@ -414,10 +437,10 @@ export async function retryDepositRefundAction(agreementId: string) {
   if (error || reset !== true) go(agreementPath(agreementId), 'error', 'That refund cannot be retried. Refund it manually in Paystack.');
   const outcome = await processPendingDepositRefund(agreementId);
   if (outcome.status === 'refunded' || outcome.status === 'already_refunded') {
-    go(agreementPath(agreementId), 'ok', 'The deposit was refunded to the client’s card.');
+    go(agreementPath(agreementId), 'ok', 'The deposit was refunded to the client\u2019s card.');
   }
   if (outcome.status === 'processing') {
-    go(agreementPath(agreementId), 'ok', 'The deposit refund is on its way back to the client’s card — Paystack confirms it when it lands.');
+    go(agreementPath(agreementId), 'ok', 'The deposit refund is on its way back to the client\u2019s card — Paystack confirms it when it lands.');
   }
   go(agreementPath(agreementId), 'error', 'Refund failed — do it manually in Paystack.');
 }
