@@ -155,6 +155,7 @@ export type RequestOtpResult =
 export async function requestProofOtp(input: {
   agreementId: string;
   changeRequestId?: string | null;
+  settlementId?: string | null;
   purpose: ProofPurpose;
   phone: string;
   db?: AdminDb;
@@ -194,6 +195,7 @@ export async function requestProofOtp(input: {
     .insert({
       agreement_id: input.agreementId,
       change_request_id: input.changeRequestId ?? null,
+      settlement_id: input.settlementId ?? null,
       purpose: input.purpose,
       phone,
       code_hash: hashOtpCode(input.agreementId, input.purpose, code),
@@ -227,6 +229,7 @@ export type ConsumeOtpResult =
 export async function consumeProofOtp(input: {
   agreementId: string;
   changeRequestId?: string | null;
+  settlementId?: string | null;
   purpose: ProofPurpose;
   code: string;
   db?: AdminDb;
@@ -245,6 +248,10 @@ export async function consumeProofOtp(input: {
   if (!row) return { ok: false, error: 'no_code', attemptsLeft: 0 };
   // A code belongs to one change: a code sent for a different change does not count here.
   if (input.purpose === 'change_approval' && input.changeRequestId && row.change_request_id && row.change_request_id !== input.changeRequestId) {
+    return { ok: false, error: 'no_code', attemptsLeft: 0 };
+  }
+  // A code belongs to one settlement proposal: a code sent for a different proposal does not count here.
+  if (input.purpose === 'settlement_approval' && input.settlementId && row.settlement_id && row.settlement_id !== input.settlementId) {
     return { ok: false, error: 'no_code', attemptsLeft: 0 };
   }
   const now = new Date();
@@ -330,6 +337,19 @@ export async function loadProofPdfInput(
       label: 'Deposit paid',
       detail: pdfMoney(d.amount_minor, d.currency),
       at: d.paid_at
+    });
+  }
+  const { data: balance } = await db
+    .from('agreement_balance_payments')
+    .select('amount_minor, currency, paid_at')
+    .eq('agreement_id', agreementId)
+    .maybeSingle();
+  if (balance) {
+    const b = balance as { amount_minor: number; currency: string; paid_at: string };
+    history.push({
+      label: 'Balance paid',
+      detail: pdfMoney(b.amount_minor, b.currency),
+      at: b.paid_at
     });
   }
   history.sort((x, y) => String(x.at ?? '').localeCompare(String(y.at ?? '')));
