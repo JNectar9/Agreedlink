@@ -7,6 +7,7 @@ import { parseAgreementForm } from '@/lib/validation';
 import { parseChangeProposal } from '@/lib/change-request';
 import { processPendingDepositRefund } from '@/lib/deposit-refunds';
 import { isPaystackCurrency } from '@/lib/money';
+import { appendProofRecord, loadProofRecords, proofDevice, verifyProofChain } from '@/lib/proof';
 import { createSubaccount, resolveAccount, updateSubaccount } from '@/lib/paystack-subaccounts';
 import { normalizePhone } from '@/lib/auth-validation';
 import { isValidTimeZone } from '@/lib/time';
@@ -52,6 +53,16 @@ export async function createAgreementAction(formData: FormData) {
   if (error || !data) go('/dashboard/agreements/new', 'error', copyForDbError(error?.message ?? ''));
   // Link the agreement to a customer record. If this fails the agreement still exists and can be linked later.
   await supabase.rpc('link_agreement_customer', { p_agreement: String(data) });
+  // Lock the creation into the proof chain. A failed append is logged, never
+  // shown as a failed save: the agreement already exists.
+  await appendProofRecord({
+    agreementId: String(data),
+    eventType: 'created',
+    versionNumber: 1,
+    actorType: 'creator',
+    device: proofDevice(),
+    detail: { amount_minor: parsed.terms.amount_minor, currency: parsed.terms.currency, version: 1 }
+  });
   go(agreementPath(String(data)), 'ok', 'Agreement saved. Share the customer link below.');
 }
 
@@ -80,6 +91,16 @@ export async function proposeChangeAction(agreementId: string, formData: FormDat
     p_idempotency_key: parsed.idempotencyKey
   });
   if (error) go(agreementPath(agreementId), 'error', copyForDbError(error.message));
+  // Lock the proposal into the proof chain. A failed append is logged, never
+  // shown as a failed proposal: the change already exists.
+  await appendProofRecord({
+    agreementId,
+    eventType: 'change_proposed',
+    versionNumber: agreement.current_version,
+    actorType: 'creator',
+    device: proofDevice(),
+    detail: { amount_minor: parsed.proposed.amount_minor, currency: parsed.proposed.currency, version: agreement.current_version, description: parsed.description }
+  });
   go(agreementPath(agreementId), 'ok', 'Change proposed. It is pending until your customer decides. Share the message below so they can review it.');
 }
 
@@ -135,7 +156,51 @@ export async function completeAgreementAction(agreementId: string) {
   const { supabase } = await session();
   const { error } = await supabase.rpc('mark_completed', { p_agreement: agreementId });
   if (error) go(agreementPath(agreementId), 'error', copyForDbError(error.message));
+  // Lock the completion into the proof chain. A failed append is logged, never
+  // shown as a failed completion: the agreement is already marked completed.
+  const { data: agreement } = await supabase
+    .from('agreements')
+    .select('current_amount_minor, currency, current_version')
+    .eq('id', agreementId)
+    .maybeSingle();
+  if (agreement) {
+    await appendProofRecord({
+      agreementId,
+      eventType: 'completed',
+      versionNumber: Number((agreement as { current_version?: number }).current_version ?? 1),
+      actorType: 'creator',
+      device: proofDevice(),
+      detail: {
+        amount_minor: Number((agreement as { current_amount_minor?: number }).current_amount_minor ?? 0),
+        currency: String((agreement as { currency?: string }).currency ?? 'NGN'),
+        version: Number((agreement as { current_version?: number }).current_version ?? 1)
+      }
+    });
+  }
   go(agreementPath(agreementId), 'ok', 'Marked as completed. This is recorded as reported by you, not confirmed by the customer.');
+}
+
+/** Recompute the proof chain for one agreement and report whether it is intact. */
+export async function reverifyProofAction(agreementId: string) {
+  if (!UUID.test(agreementId)) redirect('/dashboard');
+  await session();
+  const records = await loadProofRecords(agreementId);
+  if (records.length === 0) {
+    go(agreementPath(agreementId), 'ok', 'No locked records yet — this agreement was created before verified proof was added.');
+  }
+  const result = verifyProofChain(records);
+  if (!result.ok) {
+    go(
+      agreementPath(agreementId),
+      'error',
+      `Proof check FAILED — record ${Number(result.brokenAt ?? 0) + 1} of ${result.checked} does not match its fingerprint. A record was changed after approval.`
+    );
+  }
+  go(
+    agreementPath(agreementId),
+    'ok',
+    `Proof check passed — ${result.checked} record${result.checked === 1 ? '' : 's'} match their fingerprints. Chain intact.`
+  );
 }
 
 export async function markNotificationsReadAction(formData: FormData) {
@@ -304,6 +369,27 @@ export async function cancelAgreementAction(agreementId: string) {
   const { supabase } = await session();
   const { error } = await supabase.rpc('cancel_agreement', { p_agreement: agreementId });
   if (error) go(agreementPath(agreementId), 'error', copyForDbError(error.message));
+  // Lock the cancellation into the proof chain. A failed append is logged,
+  // never shown as a failed cancellation: the agreement is already cancelled.
+  const { data: agreement } = await supabase
+    .from('agreements')
+    .select('current_amount_minor, currency, current_version')
+    .eq('id', agreementId)
+    .maybeSingle();
+  if (agreement) {
+    await appendProofRecord({
+      agreementId,
+      eventType: 'cancelled',
+      versionNumber: Number((agreement as { current_version?: number }).current_version ?? 1),
+      actorType: 'creator',
+      device: proofDevice(),
+      detail: {
+        amount_minor: Number((agreement as { current_amount_minor?: number }).current_amount_minor ?? 0),
+        currency: String((agreement as { currency?: string }).currency ?? 'NGN'),
+        version: Number((agreement as { current_version?: number }).current_version ?? 1)
+      }
+    });
+  }
   // A paid deposit is refunded automatically on cancel, back to the same card.
   // The database already recorded the request, atomically with the cancel;
   // this is the server call to Paystack that actually sends it.
