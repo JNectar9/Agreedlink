@@ -27,6 +27,8 @@ import {
   sendWhatsAppText
 } from '@/lib/whatsapp';
 import {
+  buildBalanceDueBody,
+  buildBalancePaidBody,
   buildButtonId,
   buildChangeApprovedBody,
   buildChangeProposalBody,
@@ -36,7 +38,10 @@ import {
   buildCodeOnPageText,
   buildCodeSentText,
   buildDepositReceivedBody,
+  buildDisputeRaisedBody,
   buildMessageReceivedText,
+  buildSettlementAgreedBody,
+  buildSettlementProposedBody,
   buildWrongCodeText,
   extractCode,
   parseButtonAction,
@@ -397,6 +402,121 @@ export async function sendDepositConfirmationWhatsApp(
     })
   );
   if (!sent.ok) console.error('[whatsapp-change] deposit confirmation failed', sent.error);
+  return { ok: sent.ok, reason: sent.ok ? undefined : 'send_failed' };
+}
+
+// ---------------------------------------------------------------- flexible payments
+/**
+ * Tell the customer on WhatsApp that the balance was paid. Best-effort only:
+ * quietly does nothing when WhatsApp is not configured or the number is
+ * unknown. Never throws to the caller.
+ */
+export async function sendBalancePaidWhatsApp(
+  input: { agreementId: string; paidMinor: number; currency: string; totalMinor: number },
+  db: AdminDb = createAdminClient()
+): Promise<{ ok: boolean; reason?: string }> {
+  if (!(await whatsappProofReady(db))) return { ok: false, reason: 'whatsapp_not_configured' };
+  const phone = await resolveCustomerPhone(input.agreementId, db);
+  if (!phone) return { ok: false, reason: 'no_phone' };
+  const agreement = await loadAgreement(input.agreementId, db);
+  if (!agreement) return { ok: false, reason: 'not_found' };
+  const sent = await sendWhatsAppTemplate(
+    phone,
+    'agreedlink_balance_paid',
+    buildBalancePaidBody({ project: agreement.project_name, currency: input.currency, paidMinor: input.paidMinor, totalMinor: input.totalMinor })
+  );
+  if (!sent.ok) console.error('[whatsapp-change] balance paid confirmation failed', sent.error);
+  return { ok: sent.ok, reason: sent.ok ? undefined : 'send_failed' };
+}
+
+/** Tell the customer on WhatsApp that the balance is due, with the Pay link. Best-effort only; never throws. */
+export async function sendBalanceDueWhatsApp(
+  input: { agreementId: string; balanceMinor: number; currency: string; dueLabel: string },
+  db: AdminDb = createAdminClient()
+): Promise<{ ok: boolean; reason?: string }> {
+  if (!(await whatsappProofReady(db))) return { ok: false, reason: 'whatsapp_not_configured' };
+  const phone = await resolveCustomerPhone(input.agreementId, db);
+  if (!phone) return { ok: false, reason: 'no_phone' };
+  const agreement = await loadAgreement(input.agreementId, db);
+  if (!agreement) return { ok: false, reason: 'not_found' };
+  const url = await customerUrlForAgreement(input.agreementId, db);
+  if (!url) return { ok: false, reason: 'no_link' };
+  const sent = await sendWhatsAppTemplate(
+    phone,
+    'agreedlink_balance_due',
+    buildBalanceDueBody({ project: agreement.project_name, currency: input.currency, balanceMinor: input.balanceMinor, dueLabel: input.dueLabel, url })
+  );
+  if (!sent.ok) console.error('[whatsapp-change] balance due reminder failed', sent.error);
+  return { ok: sent.ok, reason: sent.ok ? undefined : 'send_failed' };
+}
+
+/** Tell the other side on WhatsApp that a settlement was proposed, with the refund figure and the link. Best-effort only; never throws. */
+export async function sendSettlementProposedWhatsApp(
+  input: { agreementId: string; refundMinor: number; workMinor: number; expensesMinor: number; currency: string; toCustomer: boolean },
+  db: AdminDb = createAdminClient()
+): Promise<{ ok: boolean; reason?: string }> {
+  if (!(await whatsappProofReady(db))) return { ok: false, reason: 'whatsapp_not_configured' };
+  const agreement = await loadAgreement(input.agreementId, db);
+  if (!agreement) return { ok: false, reason: 'not_found' };
+  const url = await customerUrlForAgreement(input.agreementId, db);
+  if (!url) return { ok: false, reason: 'no_link' };
+  if (!input.toCustomer) return { ok: false, reason: 'no_phone' };
+  const phone = await resolveCustomerPhone(input.agreementId, db);
+  if (!phone) return { ok: false, reason: 'no_phone' };
+  const sent = await sendWhatsAppTemplate(
+    phone,
+    'agreedlink_settlement_proposed',
+    buildSettlementProposedBody({
+      project: agreement.project_name,
+      currency: input.currency,
+      refundMinor: input.refundMinor,
+      workMinor: input.workMinor,
+      expensesMinor: input.expensesMinor,
+      url
+    })
+  );
+  if (!sent.ok) console.error('[whatsapp-change] settlement proposal failed', sent.error);
+  return { ok: sent.ok, reason: sent.ok ? undefined : 'send_failed' };
+}
+
+/** Tell the customer on WhatsApp that a settlement was agreed, with the refund figure. Best-effort only; never throws. */
+export async function sendSettlementAgreedWhatsApp(
+  input: { agreementId: string; refundMinor: number; currency: string },
+  db: AdminDb = createAdminClient()
+): Promise<{ ok: boolean; reason?: string }> {
+  if (!(await whatsappProofReady(db))) return { ok: false, reason: 'whatsapp_not_configured' };
+  const phone = await resolveCustomerPhone(input.agreementId, db);
+  if (!phone) return { ok: false, reason: 'no_phone' };
+  const agreement = await loadAgreement(input.agreementId, db);
+  if (!agreement) return { ok: false, reason: 'not_found' };
+  const sent = await sendWhatsAppTemplate(
+    phone,
+    'agreedlink_settlement_agreed',
+    buildSettlementAgreedBody({ project: agreement.project_name, currency: input.currency, refundMinor: input.refundMinor })
+  );
+  if (!sent.ok) console.error('[whatsapp-change] settlement agreed confirmation failed', sent.error);
+  return { ok: sent.ok, reason: sent.ok ? undefined : 'send_failed' };
+}
+
+/** Tell the other side on WhatsApp that a dispute was raised. Best-effort only; never throws. */
+export async function sendDisputeRaisedWhatsApp(
+  input: { agreementId: string; reason: string; toCustomer: boolean },
+  db: AdminDb = createAdminClient()
+): Promise<{ ok: boolean; reason?: string }> {
+  if (!(await whatsappProofReady(db))) return { ok: false, reason: 'whatsapp_not_configured' };
+  const agreement = await loadAgreement(input.agreementId, db);
+  if (!agreement) return { ok: false, reason: 'not_found' };
+  const url = await customerUrlForAgreement(input.agreementId, db);
+  if (!url) return { ok: false, reason: 'no_link' };
+  if (!input.toCustomer) return { ok: false, reason: 'no_phone' };
+  const phone = await resolveCustomerPhone(input.agreementId, db);
+  if (!phone) return { ok: false, reason: 'no_phone' };
+  const sent = await sendWhatsAppTemplate(
+    phone,
+    'agreedlink_dispute_raised',
+    buildDisputeRaisedBody({ project: agreement.project_name, reason: input.reason, url })
+  );
+  if (!sent.ok) console.error('[whatsapp-change] dispute raised failed', sent.error);
   return { ok: sent.ok, reason: sent.ok ? undefined : 'send_failed' };
 }
 
