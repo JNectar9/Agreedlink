@@ -22,7 +22,8 @@ import { buildWhatsAppLink, isValidWhatsAppNumber, toWhatsAppDigits, whatsappLin
 import { errorCopy } from '@/messages/en';
 import { compromisedChain, loadProofRecords, maskPhone, proofEventLabel, readProofTicket, whatsappProofReady, type ProofPurpose, type ProofTicket } from '@/lib/proof';
 import { proofHashShort } from '@/lib/proof-pdf';
-import { continueWithoutCodeAction, decideAgreementAction, decideChangeAction, requestApprovalCodeAction, startDepositCheckoutAction, verifyApprovalCodeAction } from './actions';
+import { acceptSettlementCustomerAction, continueWithoutCodeAction, decideAgreementAction, decideChangeAction, proposeSettlementCustomerAction, raiseDisputeCustomerAction, rejectSettlementCustomerAction, requestApprovalCodeAction, requestCancellationAction, startBalanceCheckoutAction, startDepositCheckoutAction, verifyApprovalCodeAction } from './actions';
+import { balanceDueState, cancellationTermsLabel, depositLine, depositMinorFor, DISPUTE_REASONS, disputeReasonLabel, financialTermsOf, suggestedRefund, type BalancePaymentRow, type DisputeRow, type SettlementRow } from '@/lib/flexible-payments';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Review agreement', robots: { index: false, follow: false }, referrer: 'no-referrer' };
@@ -39,6 +40,9 @@ type View = {
   change?: { id: string; status: string; description: string; reason: string; notes_for_customer: string; proposed_terms: Terms; extra_revision_fee_minor?: number } | null;
   deposit?: { amount_minor: number; currency: string; paid_at: string } | null;
   refund?: { amount_minor: number; currency: string; status: string; refunded_at: string | null } | null;
+  balance_payment?: BalancePaymentRow | null;
+  settlement?: SettlementRow | null;
+  dispute?: DisputeRow | null;
   progress?: { body: string; percent: number; created_at: string }[];
   progress_percent?: number;
   revisions_used?: number;
@@ -54,7 +58,14 @@ const DONE: Record<string, string> = {
   change_approve: 'Thank you. You approved the change and the new terms are now recorded.',
   change_reject: 'Your decision was recorded. The existing approved terms stay in place.',
   change_clarify: 'Your question was sent. The proposal stays open until you decide.',
-  deposit_paid: 'Thank you. Your deposit was received. Work can now start.'
+  deposit_paid: 'Thank you. Your deposit was received. Work can now start.',
+  cancellation_requested: 'Your request to cancel was sent. The sender will propose a fair refund.',
+  settlement_proposed: 'Your settlement proposal was sent. The sender can accept, counter or reject it.',
+  settlement_accepted: 'Settlement agreed. The refund was sent back to the card you paid with.',
+  settlement_accepted_refund_processing: 'Settlement agreed. The refund is on its way back to the card you paid with.',
+  settlement_accepted_refund_failed: 'Settlement agreed. The refund failed — please contact the sender on WhatsApp so they can refund it manually in Paystack.',
+  settlement_rejected: 'Your decision was recorded. The existing terms stay in place.',
+  dispute_raised: 'Your dispute was raised. No refund moves while a dispute is open.'
 };
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -102,15 +113,44 @@ function DecisionFields({ clarifyHint }: { clarifyHint: string }) {
   );
 }
 
+/** Propose a settlement figure: refund, work done and expenses, with the message behind the figure. Amounts are typed in the agreement's currency. */
+function SettlementProposalForm({ token, currency, depositPaidMinor, totalMinor, progressPercent, idPrefix, title }: {
+  token: string;
+  currency: string;
+  depositPaidMinor: number;
+  totalMinor: number;
+  progressPercent: number;
+  idPrefix: string;
+  title: string;
+}) {
+  const workMinor = Math.round(totalMinor * progressPercent / 100);
+  const suggested = suggestedRefund(depositPaidMinor, workMinor, 0);
+  return (
+    <form action={proposeSettlementCustomerAction.bind(null, token)} className="space-y-3 border-t border-line pt-3">
+      <p className="text-sm font-semibold text-navy">{title}</p>
+      <p className="text-sm text-muted">A fair starting point: deposit minus work done minus expenses. Suggested refund: {formatMinorSafe(suggested, currency)}.</p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div><label htmlFor={`${idPrefix}-refund`} className="label">Refund</label><input id={`${idPrefix}-refund`} name="refund" inputMode="decimal" required placeholder="0.00" defaultValue={(suggested / 100).toString()} className="input" /></div>
+        <div><label htmlFor={`${idPrefix}-work`} className="label">Work done</label><input id={`${idPrefix}-work`} name="work" inputMode="decimal" required placeholder="0.00" defaultValue={(workMinor / 100).toString()} className="input" /></div>
+        <div><label htmlFor={`${idPrefix}-expenses`} className="label">Expenses</label><input id={`${idPrefix}-expenses`} name="expenses" inputMode="decimal" required placeholder="0.00" defaultValue="0" className="input" /></div>
+      </div>
+      <div><label htmlFor={`${idPrefix}-message`} className="label">Message</label><textarea id={`${idPrefix}-message`} name="message" rows={2} maxLength={2000} required className="input" placeholder="Why this figure is fair." /></div>
+      <div><label htmlFor={`${idPrefix}-name`} className="label">Your name</label><input id={`${idPrefix}-name`} name="name" required maxLength={120} className="input" /></div>
+      <SubmitButton className="w-full">Propose this settlement</SubmitButton>
+    </form>
+  );
+}
+
 /**
  * The verification step before an approval: a 6-digit code on WhatsApp, or a
  * plain statement when WhatsApp is not set up yet. The code is required for
  * the first approval and again for every change approval.
  */
-function VerificationCard({ token, purpose, changeId, whatsappReady, codeSent, ticket }: {
+function VerificationCard({ token, purpose, changeId, settlementId, whatsappReady, codeSent, ticket }: {
   token: string;
   purpose: ProofPurpose;
   changeId: string | null;
+  settlementId?: string | null;
   whatsappReady: boolean;
   codeSent: boolean;
   ticket: ProofTicket | null;
@@ -130,12 +170,14 @@ function VerificationCard({ token, purpose, changeId, whatsappReady, codeSent, t
         <form action={verifyApprovalCodeAction.bind(null, token)} className="space-y-3">
           <input type="hidden" name="purpose" value={purpose} />
           {changeId ? <input type="hidden" name="change_id" value={changeId} /> : null}
+          {settlementId ? <input type="hidden" name="settlement_id" value={settlementId} /> : null}
           <div><label htmlFor={`code-${purpose}`} className="label">6-digit code</label><input id={`code-${purpose}`} name="code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required autoComplete="one-time-code" className="input" placeholder="123456" /></div>
           <SubmitButton className="w-full">Verify code and continue</SubmitButton>
         </form>
         <form action={requestApprovalCodeAction.bind(null, token)} className="space-y-3 border-t border-line pt-3">
           <input type="hidden" name="purpose" value={purpose} />
           {changeId ? <input type="hidden" name="change_id" value={changeId} /> : null}
+          {settlementId ? <input type="hidden" name="settlement_id" value={settlementId} /> : null}
           <div><label htmlFor={`phone-resend-${purpose}`} className="label">Your WhatsApp number</label><input id={`phone-resend-${purpose}`} name="whatsapp_phone" type="tel" required autoComplete="tel" className="input" placeholder="+234 802 000 0000" /></div>
           <SubmitButton variant="secondary" className={OUTLINE}>Send the code again</SubmitButton>
         </form>
@@ -163,13 +205,14 @@ function VerificationCard({ token, purpose, changeId, whatsappReady, codeSent, t
       <form action={continueWithoutCodeAction.bind(null, token)}>
         <input type="hidden" name="purpose" value={purpose} />
         {changeId ? <input type="hidden" name="change_id" value={changeId} /> : null}
+        {settlementId ? <input type="hidden" name="settlement_id" value={settlementId} /> : null}
         <SubmitButton variant="secondary" className={OUTLINE}>Continue without a code</SubmitButton>
       </form>
     </div>
   );
 }
 
-export default async function CustomerPage({ params, searchParams }: { params: { token: string }; searchParams: { error?: string; done?: string; preview?: string; code?: string; purpose?: string; change?: string; verified?: string; ticket?: string } }) {
+export default async function CustomerPage({ params, searchParams }: { params: { token: string }; searchParams: { error?: string; done?: string; preview?: string; code?: string; purpose?: string; change?: string; settlement?: string; verified?: string; ticket?: string } }) {
   const { token } = params;
   if (!TOKEN_PATTERN.test(token)) notFound();
   if (!isServerConfigured()) {
@@ -184,6 +227,23 @@ export default async function CustomerPage({ params, searchParams }: { params: {
   }
 
   const t = view.terms;
+  const fin = financialTermsOf(t);
+  const depositPaidMinor = view.deposit?.amount_minor ?? 0;
+  const balancePaidMinor = view.balance_payment?.amount_minor ?? 0;
+  const depositMinor = depositMinorFor(t.amount_minor, fin.depositPercent);
+  const balanceMinor = t.amount_minor - depositMinor;
+  const due = balanceDueState({
+    status: view.status ?? 'draft',
+    totalMinor: t.amount_minor,
+    depositPaidMinor,
+    balancePaidMinor,
+    trigger: fin.balanceDueTrigger,
+    dueDate: fin.balanceDueDate,
+    deliveryDate: t.delivery_date
+  });
+  const settlement = (view.settlement ?? null) as SettlementRow | null;
+  const dispute = (view.dispute ?? null) as DisputeRow | null;
+  const settlementOpen = settlement !== null && (settlement.status === 'open' || settlement.status === 'disputed');
 
   // Files the freelancer chose to show. The database returns only ready, customer-visible files for THIS link's agreement.
   // If anything goes wrong the page simply shows no files; it never falls back to showing everything.
@@ -205,7 +265,7 @@ export default async function CustomerPage({ params, searchParams }: { params: {
       // arrives with the notification migration; if it is missing the query fails
       // and the prompt below is shown, which is the safe side.
       const { data: me } = await supabase.from('profiles').select('whatsapp_opt_in').eq('id', user.id).maybeSingle();
-      whatsappOptedIn = (me as { whatsapp_opt_in?: boolean | null })?.whatsapp_opt_in === true;
+      whatsappOptedIn = (me as { whatsapp_opt_in?: boolean } | null)?.whatsapp_opt_in === true;
     }
   }
   const preview = searchParams.preview === '1';
@@ -213,9 +273,7 @@ export default async function CustomerPage({ params, searchParams }: { params: {
   const money = (m: number) => formatMinorSafe(m, t.currency);
   const doneText = searchParams.done ? DONE[searchParams.done] : undefined;
   const deliverableItems = splitDeliverables(t.deliverables);
-  // Deposit is 50% of the agreed total, in the agreement's own currency. The two halves always add back to the total.
-  const depositMinor = Math.round(t.amount_minor / 2);
-  const balanceMinor = t.amount_minor - depositMinor;
+  // The deposit is depositPercent of the agreed total, in the agreement's own currency. The two parts always add back to the total.
   // Change requests go to the business on WhatsApp; fall back to the AgreedLink contact number only if the business has no usable phone.
   const businessPhoneDigits = view.business?.phone ? toWhatsAppDigits(view.business.phone) : '';
   const changeWhatsAppHref = isValidWhatsAppNumber(businessPhoneDigits)
@@ -233,9 +291,11 @@ export default async function CustomerPage({ params, searchParams }: { params: {
   const rawTicket = searchParams.ticket ? readProofTicket(searchParams.ticket) : null;
   const agreementTicket = rawTicket && rawTicket.p === 'agreement_approval' && rawTicket.a === agreementId ? rawTicket : null;
   const changeTicket = rawTicket && rawTicket.p === 'change_approval' && rawTicket.a === agreementId && view.change && rawTicket.c === view.change.id ? rawTicket : null;
+  const settlementTicket = rawTicket && rawTicket.p === 'settlement_approval' && rawTicket.a === agreementId && settlement && rawTicket.c === settlement.id ? rawTicket : null;
   const codeSent = searchParams.code === 'sent';
-  const codePurpose = searchParams.purpose === 'change_approval' ? 'change_approval' : 'agreement_approval';
+  const codePurpose: ProofPurpose = searchParams.purpose === 'change_approval' ? 'change_approval' : searchParams.purpose === 'settlement_approval' ? 'settlement_approval' : 'agreement_approval';
   const codeChange = searchParams.change ?? null;
+  const codeSettlement = searchParams.settlement ?? null;
 
   return (
     <Shell>
@@ -259,7 +319,7 @@ export default async function CustomerPage({ params, searchParams }: { params: {
           { step: 'AGREE', line: 'Review the terms.' },
           { step: 'VERIFY', line: 'Approve with a WhatsApp code.' },
           { step: 'WORK', line: 'Pay deposit. Work starts.' },
-          { step: 'PAY', line: 'Balance on delivery.' }
+          { step: 'PAY', line: fin.balanceDueTrigger === 'on_completion' ? 'Balance due on completion.' : fin.balanceDueTrigger === 'on_date' ? 'Balance due on a set date.' : 'Balance due on delivery.' }
         ].map((s, i) => (
           <li key={s.step} className="rounded-2xl border border-line bg-white p-3 shadow-sm">
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-navy text-xs font-bold text-white" aria-hidden="true">{i + 1}</span>
@@ -283,6 +343,8 @@ export default async function CustomerPage({ params, searchParams }: { params: {
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-warn-bg px-2.5 py-1 text-xs font-semibold text-warn"><span className="h-2 w-2 rounded-full bg-current" aria-hidden="true" /> Awaiting approval</span>
               ) : view.status === 'declined' ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-bad-bg px-2.5 py-1 text-xs font-semibold text-bad"><XCircle size={14} aria-hidden="true" /> Declined</span>
+              ) : view.status === 'cancelled' ? (
+                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">Cancelled</span>
               ) : view.status === 'expired' ? (
                 <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">Expired</span>
               ) : (
@@ -328,18 +390,18 @@ export default async function CustomerPage({ params, searchParams }: { params: {
       {(pendingAgreement || view.status === 'approved' || view.refund) ? (
         <section className="rounded-2xl border border-line bg-white p-4 shadow-sm" aria-labelledby="deposit-h">
           <h2 id="deposit-h" className="flex items-center gap-2 text-lg font-bold text-navy"><Wallet size={20} className="text-brand" aria-hidden="true" /> {view.refund ? 'Deposit' : 'Pay your deposit'}</h2>
-          <p className="mt-1 text-sm text-muted">{view.refund ? 'Card · Paystack · 50% of ' + money(t.amount_minor) + '.' : 'Card · Paystack · 50% of ' + money(t.amount_minor) + ' · work starts after payment.'}</p>
+          <p className="mt-1 text-sm text-muted">{view.refund ? 'Card · Paystack · ' + depositLine(t.amount_minor, fin.depositPercent, t.currency) + '.' : 'Card · Paystack · ' + depositLine(t.amount_minor, fin.depositPercent, t.currency) + ' · work starts after payment.'}</p>
           <dl className="mt-3 space-y-2 text-sm">
             <div className="flex justify-between gap-4"><dt className="text-muted">Total</dt><dd className="font-semibold text-navy">{money(t.amount_minor)}</dd></div>
-            <div className="flex justify-between gap-4"><dt className="text-muted">Deposit due now (50%)</dt><dd className="font-semibold text-navy">{money(depositMinor)}</dd></div>
-            <div className="flex justify-between gap-4"><dt className="text-muted">Balance on delivery</dt><dd className="font-semibold text-navy">{money(balanceMinor)}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-muted">Deposit due now ({fin.depositPercent}%)</dt><dd className="font-semibold text-navy">{money(depositMinor)}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-muted">{due.label}</dt><dd className="font-semibold text-navy">{money(balanceMinor)}</dd></div>
           </dl>
           {view.deposit ? (
             <div className="mt-4 space-y-1 rounded-xl bg-ok-bg p-3 text-sm text-ok">
               <p className="font-semibold">Deposit paid: {money(view.deposit.amount_minor)} on <LocalTime iso={view.deposit.paid_at} />.</p>
-              <p>Balance due on delivery: {money(t.amount_minor - view.deposit.amount_minor)}.</p>
+              <p>{due.label}: {money(t.amount_minor - view.deposit.amount_minor)}.</p>
             </div>
-          ) : (
+          ) : fin.depositPercent > 0 ? (
             <form action={startDepositCheckoutAction.bind(null, token)} className="mt-4 space-y-3">
               <div>
                 <label htmlFor="deposit-email" className="label">Your email for the Paystack receipt</label>
@@ -348,6 +410,8 @@ export default async function CustomerPage({ params, searchParams }: { params: {
               <button type="submit" className="btn-primary w-full">Pay {money(depositMinor)} deposit</button>
               <p className="text-xs text-muted">You pay on Paystack&apos;s secure page. The deposit is recorded only after Paystack confirms the payment.</p>
             </form>
+          ) : (
+            <p className="mt-4 text-sm text-muted">No deposit on this agreement — the full amount is due as the balance, {due.label.toLowerCase()}.</p>
           )}
           {view.refund ? (
             <div className={`mt-3 rounded-xl p-3 text-sm ${view.refund.status === 'refunded' ? 'bg-ok-bg text-ok' : view.refund.status === 'failed' ? 'bg-bad-bg text-bad' : 'bg-warn-bg text-warn'}`}>
@@ -360,6 +424,38 @@ export default async function CustomerPage({ params, searchParams }: { params: {
               )}
             </div>
           ) : null}
+        </section>
+      ) : null}
+
+      {(view.status === 'approved' || view.status === 'completed' || view.status === 'cancelled') && (view.deposit || fin.depositPercent === 0) ? (
+        <section className="rounded-2xl border border-line bg-white p-4 shadow-sm" aria-labelledby="balance-h">
+          <h2 id="balance-h" className="flex items-center gap-2 text-lg font-bold text-navy"><Wallet size={20} className="text-brand" aria-hidden="true" /> Balance</h2>
+          <dl className="mt-3 space-y-2 text-sm">
+            <div className="flex justify-between gap-4"><dt className="text-muted">Total</dt><dd className="font-semibold text-navy">{money(t.amount_minor)}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-muted">Deposit paid</dt><dd className="font-semibold text-navy">−{money(depositPaidMinor)}</dd></div>
+            {balancePaidMinor > 0 ? (
+              <div className="flex justify-between gap-4"><dt className="text-muted">Balance paid</dt><dd className="font-semibold text-navy">−{money(balancePaidMinor)}</dd></div>
+            ) : null}
+            <div className="flex justify-between gap-4 border-t border-line pt-2"><dt className="font-semibold text-navy">Balance outstanding</dt><dd className="font-bold text-navy">{money(due.outstandingMinor)}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-muted">When it is due</dt><dd className="font-semibold text-navy">{due.label}</dd></div>
+          </dl>
+          {view.balance_payment ? (
+            <div className="mt-4 rounded-xl bg-ok-bg p-3 text-sm text-ok">
+              <p className="font-semibold">Balance paid: {money(view.balance_payment.amount_minor)} on <LocalTime iso={view.balance_payment.paid_at} />.</p>
+              <p>Paid in full — nothing left to pay.</p>
+            </div>
+          ) : due.due ? (
+            <form action={startBalanceCheckoutAction.bind(null, token)} className="mt-4 space-y-3">
+              <div>
+                <label htmlFor="balance-email" className="label">Your email for the Paystack receipt</label>
+                <input id="balance-email" name="email" type="email" required maxLength={254} autoComplete="email" defaultValue={viewerEmail ?? ''} className="input" />
+              </div>
+              <button type="submit" className="btn-primary w-full">Pay balance · {money(due.outstandingMinor)}</button>
+              <p className="text-xs text-muted">You pay on Paystack&apos;s secure page. The balance is recorded only after Paystack confirms the payment.</p>
+            </form>
+          ) : (
+            <p className="mt-4 text-sm text-muted">The balance is not due yet — {due.label.toLowerCase()}. The Pay button appears here when it is due.</p>
+          )}
         </section>
       ) : null}
 
@@ -407,7 +503,7 @@ export default async function CustomerPage({ params, searchParams }: { params: {
           <dl className="mt-3 space-y-2 text-sm">
             <div className="flex justify-between gap-4"><dt className="text-muted">Approved</dt><dd className="font-semibold text-navy">Waiting for approval</dd></div>
             <div className="flex justify-between gap-4"><dt className="text-muted">Date and time saved</dt><dd className="text-muted">—</dd></div>
-            <div><dt className="text-muted">Identity</dt><dd className="text-muted">—</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-muted">Identity</dt><dd className="text-muted">—</dd></div>
           </dl>
         )}
         <div className="mt-4 border-t border-line pt-4">
@@ -543,6 +639,104 @@ export default async function CustomerPage({ params, searchParams }: { params: {
             )}
           </form>
         </div>
+      ) : null}
+
+      {(view.status === 'approved' || view.status === 'cancelled') && view.deposit ? (
+        <section className="rounded-2xl border border-line bg-white p-4 shadow-sm" aria-labelledby="settlement-h">
+          <h2 id="settlement-h" className="text-lg font-bold text-navy">Cancellation and settlement</h2>
+          <p className="mt-1 text-sm text-muted">Agreed cancellation terms: {cancellationTermsLabel(fin)}.</p>
+          {settlement && settlement.status === 'accepted' ? (
+            <div className="mt-3 rounded-xl bg-ok-bg p-3 text-sm text-ok">
+              <p className="font-semibold">Settlement agreed — refund {settlement.refund_minor !== null ? money(settlement.refund_minor) : '—'}.</p>
+              {view.refund ? (
+                <p>{view.refund.status === 'refunded' ? 'Refunded to the card you paid with.' : view.refund.status === 'failed' ? 'Refund failed — contact the sender on WhatsApp so they can refund it manually in Paystack.' : 'Refund on its way back to the card you paid with.'}</p>
+              ) : settlement.refund_minor === 0 ? (
+                <p>No refund — the business keeps the deposit, as agreed.</p>
+              ) : null}
+            </div>
+          ) : settlementOpen && settlement.kind === 'request' ? (
+            <div className="mt-3 space-y-3">
+              <p className="text-sm">You asked to cancel. The sender has been told and will propose a refund figure, or decline the request.</p>
+              <p className="text-sm text-muted">Your message: “{settlement.message}”</p>
+              <SettlementProposalForm token={token} currency={t.currency} depositPaidMinor={depositPaidMinor} totalMinor={t.amount_minor} progressPercent={view.progress_percent ?? 0} idPrefix="s-request" title="Or propose a refund figure yourself" />
+            </div>
+          ) : settlementOpen && settlement.kind === 'proposal' && settlement.proposed_by === 'creator' ? (
+            <div className="mt-3 space-y-3">
+              <p className="text-sm">The sender proposed a settlement: refund <strong>{settlement.refund_minor !== null ? money(settlement.refund_minor) : '—'}</strong> (work {money(settlement.work_completed_minor)}, expenses {money(settlement.expenses_minor)}).</p>
+              <p className="text-sm text-muted">“{settlement.message}”</p>
+              {settlement.status === 'disputed' ? (
+                <p className="rounded-xl bg-warn-bg p-3 text-sm text-warn">This proposal is frozen while the dispute is open. It cannot be accepted — propose a new figure below instead.</p>
+              ) : (
+                <>
+                  <VerificationCard
+                    token={token}
+                    purpose="settlement_approval"
+                    changeId={null}
+                    settlementId={settlement.id}
+                    whatsappReady={whatsappReady}
+                    codeSent={codeSent && codePurpose === 'settlement_approval' && codeSettlement === settlement.id}
+                    ticket={settlementTicket}
+                  />
+                  <form action={acceptSettlementCustomerAction.bind(null, token)} className="space-y-3">
+                    <input type="hidden" name="settlement_id" value={settlement.id} />
+                    {searchParams.ticket ? <input type="hidden" name="otp_ticket" value={searchParams.ticket} /> : null}
+                    <div><label htmlFor="accept-name" className="label">Your name</label><input id="accept-name" name="name" required maxLength={120} className="input" /></div>
+                    <SubmitButton className="w-full">Accept this settlement</SubmitButton>
+                  </form>
+                  <form action={rejectSettlementCustomerAction.bind(null, token)} className="space-y-3 border-t border-line pt-3">
+                    <input type="hidden" name="settlement_id" value={settlement.id} />
+                    <div><label htmlFor="reject-name" className="label">Your name</label><input id="reject-name" name="name" required maxLength={120} className="input" /></div>
+                    <SubmitButton variant="secondary" className={OUTLINE}>Reject this proposal</SubmitButton>
+                  </form>
+                </>
+              )}
+              <SettlementProposalForm token={token} currency={t.currency} depositPaidMinor={depositPaidMinor} totalMinor={t.amount_minor} progressPercent={view.progress_percent ?? 0} idPrefix="s-counter" title="Or counter with your own figure" />
+            </div>
+          ) : settlementOpen && settlement.kind === 'proposal' && settlement.proposed_by === 'customer' ? (
+            <p className="mt-3 text-sm">You proposed a refund of <strong>{settlement.refund_minor !== null ? money(settlement.refund_minor) : '—'}</strong>. Waiting for the sender to accept, counter or reject it.</p>
+          ) : settlement && (settlement.status === 'rejected' || settlement.status === 'superseded') ? (
+            <p className="mt-3 text-sm text-muted">The last settlement proposal was rejected. The existing terms stay in place.</p>
+          ) : view.status === 'approved' ? (
+            <form action={requestCancellationAction.bind(null, token)} className="mt-3 space-y-3">
+              <p className="text-sm">Need to cancel? Tell the sender why — they will propose a fair refund based on the work done and expenses so far.</p>
+              <div><label htmlFor="cancel-name" className="label">Your name</label><input id="cancel-name" name="name" required maxLength={120} className="input" /></div>
+              <div><label htmlFor="cancel-message" className="label">Why do you need to cancel?</label><textarea id="cancel-message" name="message" rows={3} maxLength={2000} required className="input" /></div>
+              <SubmitButton variant="secondary" className={OUTLINE}>Ask to cancel</SubmitButton>
+            </form>
+          ) : (
+            <SettlementProposalForm token={token} currency={t.currency} depositPaidMinor={depositPaidMinor} totalMinor={t.amount_minor} progressPercent={view.progress_percent ?? 0} idPrefix="s-cancelled" title="Propose a refund figure" />
+          )}
+        </section>
+      ) : null}
+
+      {(view.status === 'approved' || view.status === 'completed' || view.status === 'cancelled') && (view.deposit || fin.depositPercent === 0 || view.balance_payment) ? (
+        <section className="rounded-2xl border border-line bg-white p-4 shadow-sm" aria-labelledby="dispute-h">
+          <h2 id="dispute-h" className="text-lg font-bold text-navy">Dispute</h2>
+          {dispute && dispute.status === 'open' ? (
+            <div className="mt-3 space-y-2 text-sm">
+              <p><span className="font-semibold text-navy">Dispute open</span> — {disputeReasonLabel(dispute.reason)}, raised by {dispute.raised_by === 'customer' ? 'you' : 'the sender'}.</p>
+              <p className="text-muted">“{dispute.statement}”</p>
+              <p className="text-muted">No refund moves while a dispute is open. Both sides state their case against the same record.</p>
+            </div>
+          ) : dispute && dispute.status === 'resolved' ? (
+            <p className="mt-3 text-sm">Dispute resolved: {dispute.resolution ?? 'Recorded.'}</p>
+          ) : (
+            <form action={raiseDisputeCustomerAction.bind(null, token)} className="mt-3 space-y-3">
+              <p className="text-sm text-muted">If you cannot agree on a settlement, raise a dispute. Both sides state their case against the same record, and no refund moves until it is resolved.</p>
+              <div><label htmlFor="dispute-name" className="label">Your name</label><input id="dispute-name" name="name" required maxLength={120} className="input" /></div>
+              <div>
+                <label htmlFor="dispute-reason" className="label">What is the dispute about?</label>
+                <select id="dispute-reason" name="reason" required className="input">
+                  {DISPUTE_REASONS.map((r) => (
+                    <option key={r.value} value={r.value}>{r.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div><label htmlFor="dispute-statement" className="label">Your side, in your own words</label><textarea id="dispute-statement" name="statement" rows={3} maxLength={2000} required className="input" /></div>
+              <SubmitButton variant="secondary" className={OUTLINE}>Raise a dispute</SubmitButton>
+            </form>
+          )}
+        </section>
       ) : null}
     </Shell>
   );
