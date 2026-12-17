@@ -10,6 +10,13 @@ export type ApprovalIdentity = {
  * matches the client email on the agreement counts as verified. A typed name on a link never does.
  */
 export function describeIdentity(i: ApprovalIdentity): { verified: boolean; label: string; detail: string } {
+  if (i.auth_method === 'whatsapp_code') {
+    return {
+      verified: true,
+      label: 'Verified by WhatsApp code',
+      detail: 'Approved with a 6-digit code sent to the customer’s WhatsApp. The code proves they had that number at that time; it is not an identity-document check.'
+    };
+  }
   if (i.auth_method === 'account' && i.verified_email) {
     if (i.email_matches_customer === true) {
       return { verified: true, label: 'Verified email', detail: `Signed in as ${i.verified_email}. The email is confirmed and matches the customer email on the agreement.` };
