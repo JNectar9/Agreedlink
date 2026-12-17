@@ -10,11 +10,54 @@ import { checkoutErrorCopy, initializePaystackTransaction, newPaystackReference 
 import { PAYSTACK_CURRENCIES } from '@/lib/money';
 import { processPendingDepositRefund } from '@/lib/deposit-refunds';
 import { errorCopy } from '@/messages/en';
+import {
+  appendProofRecord,
+  consumeProofOtp,
+  mintProofTicket,
+  proofDevice,
+  readProofTicket,
+  requestProofOtp,
+  whatsappProofReady,
+  PROOF_TICKET_TTL_MINUTES,
+  type ProofPurpose,
+  type ProofTicket,
+  type VerificationMethod
+} from '@/lib/proof';
+import { toWhatsAppDigits } from '@/lib/site';
 
 type RpcResult = { ok: boolean; error?: string; decision?: string; refund_requested?: boolean };
 
 function back(token: string, kind: 'error' | 'done', value: string): never {
   redirect(`/a/${token}?${kind}=${encodeURIComponent(value)}`);
+}
+
+/** Back to the code step, keeping the code form on screen. */
+function otpBack(token: string, purpose: ProofPurpose, changeId: string | null, error: string): never {
+  const change = changeId ? `&change=${encodeURIComponent(changeId)}` : '';
+  redirect(`/a/${token}?code=sent&purpose=${purpose}${change}&error=${encodeURIComponent(error)}`);
+}
+
+async function agreementForToken(token: string) {
+  const db = createAdminClient();
+  const { data: link } = await db
+    .from('share_links')
+    .select('agreement_id')
+    .eq('token_hash', hashToken(token))
+    .maybeSingle();
+  if (!link) return null;
+  const agreementId = String((link as { agreement_id: string }).agreement_id);
+  const { data: agreement } = await db
+    .from('agreements')
+    .select('id, status, current_version, current_amount_minor, currency')
+    .eq('id', agreementId)
+    .maybeSingle();
+  return (agreement ?? null) as {
+    id: string;
+    status: string;
+    current_version: number;
+    current_amount_minor: number;
+    currency: string;
+  } | null;
 }
 
 /**
@@ -40,17 +83,172 @@ async function call(token: string, fn: 'customer_decide_agreement' | 'customer_d
   return data as RpcResult;
 }
 
+// ---------------------------------------------------------------- verified proof: codes
+function proofPurpose(formData: FormData): { purpose: ProofPurpose; changeId: string | null } {
+  const purpose = String(formData.get('purpose') ?? 'agreement_approval');
+  const changeId = String(formData.get('change_id') ?? '').trim() || null;
+  if (purpose === 'change_approval' && changeId && /^[0-9a-f-]{36}$/i.test(changeId)) {
+    return { purpose: 'change_approval', changeId };
+  }
+  return { purpose: 'agreement_approval', changeId: null };
+}
+
+/**
+ * Send a 6-digit verification code to the customer's WhatsApp number. The code
+ * is required before an approval, and again before a change approval. When
+ * WhatsApp is not set up yet, this says so plainly and sends nothing — it
+ * never invents a code and never pretends one was sent.
+ */
+export async function requestApprovalCodeAction(token: string, formData: FormData) {
+  if (!TOKEN_PATTERN.test(token)) redirect('/');
+  const { purpose, changeId } = proofPurpose(formData);
+  const phone = toWhatsAppDigits(String(formData.get('whatsapp_phone') ?? ''));
+  const agreement = await agreementForToken(token);
+  if (!agreement) back(token, 'error', errorCopy('invalid_link'));
+  const result = await requestProofOtp({ agreementId: agreement.id, changeRequestId: changeId, purpose, phone });
+  if (!result.ok) {
+    if (result.error === 'whatsapp_not_configured') {
+      back(
+        token,
+        'error',
+        'Verification codes are not set up yet — the sender is still setting up WhatsApp. You can still approve, but the proof will show it was not verified by code.'
+      );
+    }
+    if (result.error === 'too_soon') {
+      otpBack(token, purpose, changeId, `A code was just sent. Wait ${result.cooldownSeconds ?? 30} seconds before asking for a new one.`);
+    }
+    if (result.error === 'invalid_phone') back(token, 'error', 'Enter a valid WhatsApp number, starting with the country code.');
+    if (result.error === 'too_many') back(token, 'error', 'Too many codes requested. Please wait a little while and try again.');
+    back(token, 'error', 'The code could not be sent. Please try again in a moment.');
+  }
+  const change = changeId ? `&change=${encodeURIComponent(changeId)}` : '';
+  redirect(`/a/${token}?code=sent&purpose=${purpose}${change}`);
+}
+
+/** Check the code the customer typed. On success the decision form gets a short-lived verification ticket. */
+export async function verifyApprovalCodeAction(token: string, formData: FormData) {
+  if (!TOKEN_PATTERN.test(token)) redirect('/');
+  const { purpose, changeId } = proofPurpose(formData);
+  const code = String(formData.get('code') ?? '');
+  const agreement = await agreementForToken(token);
+  if (!agreement) back(token, 'error', errorCopy('invalid_link'));
+  const result = await consumeProofOtp({ agreementId: agreement.id, changeRequestId: changeId, purpose, code });
+  if (!result.ok) {
+    if (result.error === 'wrong_code') {
+      otpBack(
+        token,
+        purpose,
+        changeId,
+        result.attemptsLeft > 0
+          ? `That code is wrong. ${result.attemptsLeft} ${result.attemptsLeft === 1 ? 'try' : 'tries'} left.`
+          : 'That code is wrong, and there are no tries left. Ask for a new code.'
+      );
+    }
+    if (result.error === 'expired') otpBack(token, purpose, changeId, 'That code expired. Ask for a new one.');
+    if (result.error === 'locked') otpBack(token, purpose, changeId, 'Too many wrong tries. Ask for a new code.');
+    if (result.error === 'used') otpBack(token, purpose, changeId, 'That code was already used. Ask for a new one.');
+    otpBack(token, purpose, changeId, 'No code was sent for this approval yet. Ask for one first.');
+  }
+  const ticket: ProofTicket = {
+    a: agreement.id,
+    p: purpose,
+    c: changeId,
+    w: result.phone,
+    m: 'whatsapp_code',
+    exp: Date.now() + PROOF_TICKET_TTL_MINUTES * 60 * 1000
+  };
+  redirect(`/a/${token}?verified=1&ticket=${encodeURIComponent(mintProofTicket(ticket))}`);
+}
+
+/**
+ * WhatsApp is not set up yet, so no code can be sent. The customer may still
+ * approve — the proof record says plainly that it was not verified by code.
+ * This is not a bypass code: no code is accepted and nothing is claimed.
+ */
+export async function continueWithoutCodeAction(token: string, formData: FormData) {
+  if (!TOKEN_PATTERN.test(token)) redirect('/');
+  const { purpose, changeId } = proofPurpose(formData);
+  if (await whatsappProofReady()) {
+    back(token, 'error', 'Verification codes are set up. Please use the code instead.');
+  }
+  const agreement = await agreementForToken(token);
+  if (!agreement) back(token, 'error', errorCopy('invalid_link'));
+  const ticket: ProofTicket = {
+    a: agreement.id,
+    p: purpose,
+    c: changeId,
+    w: '',
+    m: 'none',
+    exp: Date.now() + PROOF_TICKET_TTL_MINUTES * 60 * 1000
+  };
+  redirect(`/a/${token}?verified=1&ticket=${encodeURIComponent(mintProofTicket(ticket))}`);
+}
+
+/** An approval needs a valid verification ticket (code, or the honest not-verified one). Declines and questions do not. */
+function requireProofTicket(token: string, formData: FormData, agreementId: string, purpose: ProofPurpose, changeId: string | null): { method: VerificationMethod; phone: string } {
+  const raw = String(formData.get('otp_ticket') ?? '');
+  const ticket = raw ? readProofTicket(raw) : null;
+  if (
+    !ticket ||
+    ticket.a !== agreementId ||
+    ticket.p !== purpose ||
+    (ticket.c ?? null) !== (changeId ?? null)
+  ) {
+    back(token, 'error', 'Approve with a verification code first. If WhatsApp is not set up yet, continue without a code and the proof will show it was not verified.');
+  }
+  return { method: ticket.m, phone: ticket.w };
+}
+
 export async function decideAgreementAction(token: string, formData: FormData) {
   const parsed = parseDecision(Object.fromEntries(formData), ['approve', 'decline', 'clarify'] as const);
   if (!parsed.ok) back(token, 'error', parsed.error);
+  const agreement = await agreementForToken(token);
+  if (!agreement) back(token, 'error', errorCopy('invalid_link'));
+  // Approvals need a verification ticket. The ticket is checked here, before
+  // the decision is recorded, so an approval can never slip through unverified
+  // without the proof saying so.
+  let method: VerificationMethod = 'none';
+  let phone = '';
+  if (parsed.decision === 'approve') {
+    const ticket = requireProofTicket(token, formData, agreement.id, 'agreement_approval', null);
+    method = ticket.method;
+    phone = ticket.phone;
+  }
   const result = await call(token, 'customer_decide_agreement', {
     p_decision: parsed.decision,
     p_name: parsed.name,
     p_email: parsed.email,
     p_message: parsed.message,
-    p_version: Number(formData.get('version'))
+    p_version: Number(formData.get('version')),
+    ...(method === 'whatsapp_code' ? { p_auth_method: 'whatsapp_code' } : {})
   });
   if (!result.ok) back(token, 'error', errorCopy(result.error));
+  // Lock the decision into the proof chain. A failed append is logged, never
+  // shown to the customer as a failed decision: the approval already happened.
+  const fresh = await agreementForToken(token);
+  if (parsed.decision === 'approve' && fresh) {
+    await appendProofRecord({
+      agreementId: fresh.id,
+      eventType: 'approved',
+      versionNumber: fresh.current_version,
+      actorType: 'customer',
+      actorName: parsed.name,
+      verificationMethod: method,
+      verifiedPhone: phone || null,
+      device: proofDevice(),
+      detail: { amount_minor: fresh.current_amount_minor, currency: fresh.currency, version: fresh.current_version }
+    });
+  } else if (parsed.decision === 'decline' && fresh) {
+    await appendProofRecord({
+      agreementId: fresh.id,
+      eventType: 'declined',
+      versionNumber: fresh.current_version,
+      actorType: 'customer',
+      actorName: parsed.name,
+      device: proofDevice(),
+      detail: { amount_minor: fresh.current_amount_minor, currency: fresh.currency, version: fresh.current_version }
+    });
+  }
   // A decline with a paid deposit refunds it automatically, back to the same
   // card. The database already recorded the request, atomically with the
   // decline; this is the server call to Paystack that actually sends it.
@@ -75,14 +273,49 @@ export async function decideChangeAction(token: string, formData: FormData) {
   if (!parsed.ok) back(token, 'error', parsed.error);
   const changeId = String(formData.get('change_id') ?? '');
   if (!/^[0-9a-f-]{36}$/i.test(changeId)) back(token, 'error', errorCopy('not_pending'));
+  const agreement = await agreementForToken(token);
+  if (!agreement) back(token, 'error', errorCopy('invalid_link'));
+  // Change approvals need a fresh code, just like the first approval.
+  let method: VerificationMethod = 'none';
+  let phone = '';
+  if (parsed.decision === 'approve') {
+    const ticket = requireProofTicket(token, formData, agreement.id, 'change_approval', changeId);
+    method = ticket.method;
+    phone = ticket.phone;
+  }
   const result = await call(token, 'customer_decide_change', {
     p_change: changeId,
     p_decision: parsed.decision,
     p_name: parsed.name,
     p_email: parsed.email,
-    p_message: parsed.message
+    p_message: parsed.message,
+    ...(method === 'whatsapp_code' ? { p_auth_method: 'whatsapp_code' } : {})
   });
   if (!result.ok) back(token, 'error', errorCopy(result.error));
+  const fresh = await agreementForToken(token);
+  if (fresh && parsed.decision === 'approve') {
+    await appendProofRecord({
+      agreementId: fresh.id,
+      eventType: 'change_approved',
+      versionNumber: fresh.current_version,
+      actorType: 'customer',
+      actorName: parsed.name,
+      verificationMethod: method,
+      verifiedPhone: phone || null,
+      device: proofDevice(),
+      detail: { amount_minor: fresh.current_amount_minor, currency: fresh.currency, version: fresh.current_version, change_id: changeId }
+    });
+  } else if (fresh && parsed.decision === 'reject') {
+    await appendProofRecord({
+      agreementId: fresh.id,
+      eventType: 'change_rejected',
+      versionNumber: fresh.current_version,
+      actorType: 'customer',
+      actorName: parsed.name,
+      device: proofDevice(),
+      detail: { amount_minor: fresh.current_amount_minor, currency: fresh.currency, version: fresh.current_version, change_id: changeId }
+    });
+  }
   back(token, 'done', `change_${parsed.decision}`);
 }
 
