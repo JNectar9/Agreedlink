@@ -3,6 +3,12 @@ import { formatPlainDate } from './time';
 
 export type PricingMethod = 'quote_first' | 'hourly' | 'fixed_per_item';
 
+/** When the balance is due: on completion, on delivery, or on a set date. */
+export type BalanceDueTrigger = 'on_completion' | 'on_delivery' | 'on_date';
+
+/** What happens when the agreement is cancelled: fair settlement (recommended), full refund before work starts, deposit covers work and materials, or the sender's own terms. */
+export type CancellationTerms = 'fair_settlement' | 'full_refund_before_work' | 'deposit_covers_work' | 'custom';
+
 /** The full set of terms a customer sees. Stored as an immutable JSON snapshot per version. */
 export type Terms = {
   project_name: string;
@@ -20,6 +26,16 @@ export type Terms = {
   additional_work_pricing: PricingMethod;
   additional_work_price_minor: number | null;
   payment_terms_text: string;
+  /** Deposit as a percent of the total (default 50). 0 means no deposit — the balance is the whole total. Older terms written before this field existed read as the default. */
+  deposit_percent?: number;
+  /** When the balance is due (default on_completion). */
+  balance_due_trigger?: BalanceDueTrigger;
+  /** The date the balance is due, only when balance_due_trigger is 'on_date'. */
+  balance_due_date?: string | null;
+  /** What happens when the agreement is cancelled (default fair_settlement). */
+  cancellation_terms?: CancellationTerms;
+  /** The sender's own cancellation terms, only when cancellation_terms is 'custom'. */
+  cancellation_terms_text?: string;
 };
 
 export type TermRow = { key: string; label: string; before: string; after: string; changed: boolean; original?: string };
