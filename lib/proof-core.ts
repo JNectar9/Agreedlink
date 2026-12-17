@@ -113,8 +113,21 @@ export function proofCanonical(record: CanonicalRecord): string {
   return stableStringify(record);
 }
 
+/**
+ * A timestamp means the same instant in many spellings: JS writes
+ * "2026-12-17T10:00:00.000Z" and Postgres returns the same instant as
+ * "2026-12-17T10:00:00.000+00:00". Hashing the raw string would make a
+ * record fail its own check after a database round-trip, even though
+ * nothing was changed. Normalise first, so the hash only changes when
+ * the record itself changes.
+ */
+function normalizeTimestamp(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toISOString();
+}
+
 export function computeProofHash(record: CanonicalRecord): string {
-  return createHash('sha256').update(proofCanonical(record)).digest('hex');
+  return createHash('sha256').update(proofCanonical({ ...record, created_at: normalizeTimestamp(record.created_at) })).digest('hex');
 }
 
 /**
