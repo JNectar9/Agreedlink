@@ -17,6 +17,7 @@ import { ChangeCalculator } from '@/components/ChangeCalculator';
 import { ChangeHistory } from '@/components/ChangeHistory';
 import { PictureGallery, type GalleryPicture } from '@/components/ImageLightbox';
 import { AttachmentUploader } from '@/components/AttachmentUploader';
+import { buildWhatsAppLink, isValidWhatsAppNumber, toWhatsAppDigits } from '@/lib/site';
 import { formatDateTime, formatPlainDate } from '@/lib/time';
 import { en } from '@/messages/en';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -46,7 +47,7 @@ export default async function AgreementPage({ params, searchParams }: { params: 
   if (!row) notFound();
   const a = row as AgreementRow;
 
-  const [versionsRes, changesRes, eventsRes, linkRes, approvalsRes, messagesRes, attachmentsRes, limitsRes, depositRes, progressRes, refundRes, proofRes] = await Promise.all([
+  const [versionsRes, changesRes, eventsRes, linkRes, approvalsRes, messagesRes, attachmentsRes, limitsRes, depositRes, progressRes, refundRes, proofRes, customerRes] = await Promise.all([
     supabase.from('agreement_versions').select('version_number, terms, change_request_id').eq('agreement_id', a.id),
     supabase.from('change_requests').select('*').eq('agreement_id', a.id).order('created_at', { ascending: false }),
     supabase.from('agreement_events').select('*').eq('agreement_id', a.id).order('id', { ascending: false }),
@@ -60,7 +61,10 @@ export default async function AgreementPage({ params, searchParams }: { params: 
     supabase.from('agreement_deposit_refunds').select('amount_minor, currency, status, error, processed_at').eq('agreement_id', a.id).maybeSingle(),
     // The proof table arrives with migration 20261122; before it runs this
     // query fails and the proof section shows no records, never an error page.
-    supabase.from('proof_records').select('*').eq('agreement_id', a.id).order('id', { ascending: true })
+    supabase.from('proof_records').select('*').eq('agreement_id', a.id).order('id', { ascending: true }),
+    // The linked customer's phone, for the direct wa.me send buttons below.
+    // A missing customer or number simply hides the buttons.
+    supabase.from('customers').select('phone').eq('id', a.customer_id ?? '00000000-0000-0000-0000-000000000000').maybeSingle()
   ]);
 
   const current = (versionsRes.data ?? []).find((v) => v.version_number === a.current_version)?.terms as Terms | undefined;
@@ -78,6 +82,13 @@ export default async function AgreementPage({ params, searchParams }: { params: 
   const tz = profile.timezone;
   const shown = displayStatus(a.status, Boolean(open));
   const creatorName = profile.business_name || profile.display_name || 'I';
+  // The customer's WhatsApp number, for the direct wa.me send buttons. Works
+  // with no WhatsApp Business setup: the chat opens in the freelancer's own
+  // WhatsApp. The buttons only show when a usable number is stored.
+  const customerPhoneDigits = (() => {
+    const digits = toWhatsAppDigits(String((customerRes.data as { phone?: string } | null)?.phone ?? ''));
+    return isValidWhatsAppNumber(digits) ? digits : null;
+  })();
   const money = (m: number) => formatMinorSafe(m, a.currency);
 
   // Summary strip. Deposit is 50% of the total; balance is the rest, due on delivery.
@@ -293,6 +304,9 @@ export default async function AgreementPage({ params, searchParams }: { params: 
             </p>
             <div className="flex flex-wrap gap-2">
               <a className="btn-secondary" href={`/a/${built.token}?preview=1`} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true" /> Preview as customer</a>
+              {customerPhoneDigits ? (
+                <a className="btn-secondary" target="_blank" rel="noopener noreferrer" href={buildWhatsAppLink(customerPhoneDigits, en.share.body(creatorName, a.project_name, built.url))}><MessageSquare size={16} aria-hidden="true" /> Send on WhatsApp</a>
+              ) : null}
               <form action={regenerateLinkAction.bind(null, a.id)}><SubmitButton variant="secondary"><RefreshCw size={16} aria-hidden="true" /> New link</SubmitButton></form>
               <form action={revokeLinkAction.bind(null, a.id)}><SubmitButton variant="danger"><ShieldOff size={16} aria-hidden="true" /> Revoke link</SubmitButton></form>
             </div>
@@ -320,6 +334,9 @@ export default async function AgreementPage({ params, searchParams }: { params: 
                 <ShareButtons idPrefix="change-share" url={built.url} subject={`Change proposed: ${a.project_name}`}
                   defaultMessage={buildChangeShareMessage({ creator: creatorName, project: a.project_name, url: built.url, currency: a.currency, currentMinor: current.amount_minor, newMinor: open.proposed_terms.amount_minor, deltaMinor: open.price_delta_minor, currentDate: current.delivery_date, newDate: open.proposed_terms.delivery_date, description: open.description })} />
               ) : <p className="text-sm text-muted">Create a customer link above to share this change.</p>}
+              {built && customerPhoneDigits ? (
+                <a className="btn-secondary" target="_blank" rel="noopener noreferrer" href={buildWhatsAppLink(customerPhoneDigits, buildChangeShareMessage({ creator: creatorName, project: a.project_name, url: built.url, currency: a.currency, currentMinor: current.amount_minor, newMinor: open.proposed_terms.amount_minor, deltaMinor: open.price_delta_minor, currentDate: current.delivery_date, newDate: open.proposed_terms.delivery_date, description: open.description }))}><MessageSquare size={16} aria-hidden="true" /> Send to customer on WhatsApp</a>
+              ) : null}
               <form action={withdrawChangeAction.bind(null, a.id, open.id)}><SubmitButton variant="secondary">Withdraw this proposal</SubmitButton></form>
               {open.status === 'clarification_requested' ? <p className="text-sm text-muted">To answer, submit a revised proposal below. It replaces this one.</p> : null}
             </div>
