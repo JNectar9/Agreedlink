@@ -72,8 +72,46 @@ export default async function NewAgreementPage({ searchParams }: { searchParams:
           <div>
             <label htmlFor="payment_terms_text" className="label">Payment terms (information only)</label>
             <textarea id="payment_terms_text" name="payment_terms_text" maxLength={2000} rows={3} defaultValue={v.payment_terms_text} className="input" />
-            <p className="hint">AgreedLink records this text. It does not collect, hold, or verify any payment.</p>
+            <p className="hint">AgreedLink records this text. Deposits and balances are collected by card through Paystack.</p>
           </div>
+        </fieldset>
+
+        <fieldset className={`card ${field}`}>
+          <legend className="sr-only">Payment and cancellation terms</legend>
+          <h2 className="text-lg">Payment &amp; cancellation terms</h2>
+          <p className="text-sm text-muted">These terms are part of the agreement from the start, and the customer approves them with the rest. A later disagreement refers back to them.</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="deposit_percent" className="label">Deposit</label>
+              <select id="deposit_percent" name="deposit_percent" defaultValue="50" className="input">
+                <option value="30">30% of the total</option>
+                <option value="50">50% of the total</option>
+                <option value="70">70% of the total</option>
+                <option value="100">100% of the total — paid in full upfront</option>
+              </select>
+              <p className="hint">The deposit is paid by card when the customer approves. The balance is the rest.</p>
+            </div>
+            <div>
+              <label htmlFor="balance_due_trigger" className="label">Balance due</label>
+              <select id="balance_due_trigger" name="balance_due_trigger" defaultValue="on_completion" className="input">
+                <option value="on_completion">On completion</option>
+                <option value="on_delivery">On delivery</option>
+                <option value="on_date">On a set date</option>
+              </select>
+            </div>
+          </div>
+          <div><label htmlFor="balance_due_date" className="label">Balance due date (only for “on a set date”)</label><input id="balance_due_date" name="balance_due_date" type="date" className="input" /></div>
+          <div>
+            <label htmlFor="cancellation_terms" className="label">If the agreement is cancelled</label>
+            <select id="cancellation_terms" name="cancellation_terms" defaultValue="fair_settlement" className="input">
+              <option value="fair_settlement">Fair settlement (recommended) — both sides agree a fair refund</option>
+              <option value="full_refund_before_work">Full refund before work starts</option>
+              <option value="deposit_covers_work">Deposit covers work and materials</option>
+              <option value="custom">Write my own terms</option>
+            </select>
+            <p className="hint">Before work starts the deposit is refunded in full automatically. Once work has started, the refund is agreed as a settlement.</p>
+          </div>
+          <div><label htmlFor="cancellation_terms_text" className="label">Your own cancellation terms (only for “write my own terms”)</label><textarea id="cancellation_terms_text" name="cancellation_terms_text" maxLength={2000} rows={3} className="input" /></div>
         </fieldset>
 
         <div className="flex flex-wrap gap-3">
