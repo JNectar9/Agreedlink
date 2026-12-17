@@ -5,6 +5,7 @@ import { chargeEventKey, isPlausibleReference, isValidPaystackSignature, verifyP
 import { REVERSAL_EVENTS, reversalReference } from '@/lib/paystack-charges';
 import { recordAffiliateCommission } from '@/lib/affiliate-commission';
 import { appendProofRecordOnce } from '@/lib/proof';
+import { sendDepositConfirmationWhatsApp } from '@/lib/whatsapp-change-flow';
 
 // Paystack calls this URL server to server. It carries no login cookie, so it is deliberately outside /dashboard
 // (the middleware only guards /dashboard, /portal and /affiliate). Its protection is the HMAC SHA-512 signature below.
@@ -183,6 +184,18 @@ export async function POST(req: NextRequest) {
             detail: { amount_minor: Number(tx.amount_minor ?? 0), currency: String(tx.currency ?? 'NGN'), reference },
             dedupeKey: reference
           }, db);
+          // Tell the customer on WhatsApp that the deposit landed, with the
+          // balance left. Best-effort: a missing number or WhatsApp not set
+          // up yet never fails the webhook — the payment is recorded.
+          try {
+            await sendDepositConfirmationWhatsApp({
+              agreementId: String(tx.agreement_id),
+              paidMinor: Number(tx.amount_minor ?? 0),
+              currency: String(tx.currency ?? 'NGN')
+            }, db);
+          } catch (err) {
+            console.error('[paystack-webhook] deposit WhatsApp confirmation failed', err instanceof Error ? err.message : 'unknown error');
+          }
         }
       }
       // 7. Affiliate commission, only for subscription plans (pro/premium). A deposit is
