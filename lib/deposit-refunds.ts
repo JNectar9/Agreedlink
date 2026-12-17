@@ -17,6 +17,22 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { refundPaystackTransaction } from '@/lib/paystack-refunds';
 import { appendProofRecordOnce } from '@/lib/proof';
 
+type AdminDb = ReturnType<typeof createAdminClient>;
+
+/** The agreed refund is partial when it is less than the deposit paid. Returns the amountMinor to pass to Paystack, or nothing for a full refund. */
+async function depositAmountFor(
+  agreementId: string,
+  db: AdminDb,
+  claim: ClaimRow
+): Promise<{ amountMinor?: number }> {
+  const refundMinor = Number(claim.amount_minor ?? 0);
+  if (refundMinor <= 0) return {};
+  const { data } = await db.from('agreement_deposits').select('amount_minor').eq('agreement_id', agreementId).maybeSingle();
+  const depositMinor = Number((data as { amount_minor?: number } | null)?.amount_minor ?? 0);
+  if (depositMinor > 0 && refundMinor < depositMinor) return { amountMinor: refundMinor };
+  return {};
+}
+
 export type DepositRefundOutcome =
   | { status: 'none' }
   | { status: 'refunded' }
@@ -52,7 +68,14 @@ export async function processPendingDepositRefund(agreementId: string): Promise<
     return { status: 'failed', message: 'Refunds are not set up yet. Please refund it manually in Paystack.' };
   }
 
-  const result = await refundPaystackTransaction({ secret, transaction: reference });
+  const result = await refundPaystackTransaction({
+    secret,
+    transaction: reference,
+    // A settlement refund is a partial refund: only the agreed amount goes
+    // back. A full refund (claim amount equals the deposit) keeps the old
+    // call exactly as it was — no amount in the body.
+    ...(await depositAmountFor(agreementId, db, claim))
+  });
   if (!result.ok) {
     if (result.transient) {
       // Do NOT mark failed: the refund may still go through, and the webhook or
