@@ -20,7 +20,9 @@ import { formatPlainDate } from '@/lib/time';
 import { compactMoney, reviewSubtitle, splitDeliverables } from '@/lib/review-layout';
 import { buildWhatsAppLink, isValidWhatsAppNumber, toWhatsAppDigits, whatsappLink } from '@/lib/site';
 import { errorCopy } from '@/messages/en';
-import { decideAgreementAction, decideChangeAction, startDepositCheckoutAction } from './actions';
+import { compromisedChain, loadProofRecords, maskPhone, proofEventLabel, readProofTicket, whatsappProofReady, type ProofPurpose, type ProofTicket } from '@/lib/proof';
+import { proofHashShort } from '@/lib/proof-pdf';
+import { continueWithoutCodeAction, decideAgreementAction, decideChangeAction, requestApprovalCodeAction, startDepositCheckoutAction, verifyApprovalCodeAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Review agreement', robots: { index: false, follow: false }, referrer: 'no-referrer' };
@@ -100,7 +102,74 @@ function DecisionFields({ clarifyHint }: { clarifyHint: string }) {
   );
 }
 
-export default async function CustomerPage({ params, searchParams }: { params: { token: string }; searchParams: { error?: string; done?: string; preview?: string } }) {
+/**
+ * The verification step before an approval: a 6-digit code on WhatsApp, or a
+ * plain statement when WhatsApp is not set up yet. The code is required for
+ * the first approval and again for every change approval.
+ */
+function VerificationCard({ token, purpose, changeId, whatsappReady, codeSent, ticket }: {
+  token: string;
+  purpose: ProofPurpose;
+  changeId: string | null;
+  whatsappReady: boolean;
+  codeSent: boolean;
+  ticket: ProofTicket | null;
+}) {
+  if (ticket) {
+    return ticket.m === 'whatsapp_code' ? (
+      <p className="rounded-xl bg-ok-bg p-3 text-sm text-ok">Verified by WhatsApp code sent to {maskPhone(ticket.w)}. This approval will be locked with a fingerprint.</p>
+    ) : (
+      <p className="rounded-xl bg-warn-bg p-3 text-sm text-warn">WhatsApp verification is not set up yet. You can still approve, but the proof will show this approval was not verified by code.</p>
+    );
+  }
+  if (codeSent) {
+    return (
+      <div className="space-y-3 rounded-xl border border-line bg-white p-3">
+        <p className="text-sm font-semibold text-navy">Enter the 6-digit code we sent to your WhatsApp</p>
+        <p className="text-sm text-muted">The code expires in 10 minutes. After 5 wrong tries it stops working and you will need a new one.</p>
+        <form action={verifyApprovalCodeAction.bind(null, token)} className="space-y-3">
+          <input type="hidden" name="purpose" value={purpose} />
+          {changeId ? <input type="hidden" name="change_id" value={changeId} /> : null}
+          <div><label htmlFor={`code-${purpose}`} className="label">6-digit code</label><input id={`code-${purpose}`} name="code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required autoComplete="one-time-code" className="input" placeholder="123456" /></div>
+          <SubmitButton className="w-full">Verify code and continue</SubmitButton>
+        </form>
+        <form action={requestApprovalCodeAction.bind(null, token)} className="space-y-3 border-t border-line pt-3">
+          <input type="hidden" name="purpose" value={purpose} />
+          {changeId ? <input type="hidden" name="change_id" value={changeId} /> : null}
+          <div><label htmlFor={`phone-resend-${purpose}`} className="label">Your WhatsApp number</label><input id={`phone-resend-${purpose}`} name="whatsapp_phone" type="tel" required autoComplete="tel" className="input" placeholder="+234 802 000 0000" /></div>
+          <SubmitButton variant="secondary" className={OUTLINE}>Send the code again</SubmitButton>
+        </form>
+      </div>
+    );
+  }
+  if (whatsappReady) {
+    return (
+      <div className="space-y-3 rounded-xl border border-line bg-white p-3">
+        <p className="text-sm font-semibold text-navy">Verify with WhatsApp before you approve</p>
+        <p className="text-sm text-muted">We send a 6-digit code to your WhatsApp. It proves the approval came from the person who has that number.</p>
+        <form action={requestApprovalCodeAction.bind(null, token)} className="space-y-3">
+          <input type="hidden" name="purpose" value={purpose} />
+          {changeId ? <input type="hidden" name="change_id" value={changeId} /> : null}
+          <div><label htmlFor={`phone-${purpose}`} className="label">Your WhatsApp number</label><input id={`phone-${purpose}`} name="whatsapp_phone" type="tel" required autoComplete="tel" className="input" placeholder="+234 802 000 0000" /></div>
+          <SubmitButton className="w-full">Send me the code</SubmitButton>
+        </form>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-3 rounded-xl border border-line bg-white p-3">
+      <p className="text-sm font-semibold text-navy">Verification codes are not set up yet</p>
+      <p className="text-sm text-muted">The sender is still setting up WhatsApp, so no code can be sent right now. You can still approve, but the proof will show this approval was not verified by code.</p>
+      <form action={continueWithoutCodeAction.bind(null, token)}>
+        <input type="hidden" name="purpose" value={purpose} />
+        {changeId ? <input type="hidden" name="change_id" value={changeId} /> : null}
+        <SubmitButton variant="secondary" className={OUTLINE}>Continue without a code</SubmitButton>
+      </form>
+    </div>
+  );
+}
+
+export default async function CustomerPage({ params, searchParams }: { params: { token: string }; searchParams: { error?: string; done?: string; preview?: string; code?: string; purpose?: string; change?: string; verified?: string; ticket?: string } }) {
   const { token } = params;
   if (!TOKEN_PATTERN.test(token)) notFound();
   if (!isServerConfigured()) {
@@ -153,6 +222,21 @@ export default async function CustomerPage({ params, searchParams }: { params: {
     ? buildWhatsAppLink(businessPhoneDigits, `Hi ${view.creator_name ?? 'there'}, about "${t.project_name}": I'd like to request a change.`)
     : whatsappLink(`Hi, about "${t.project_name}": I'd like to request a change.`);
 
+  // Verified proof: the locked record for this agreement, and whether WhatsApp
+  // codes can be sent right now. A missing proof table (migration not run yet)
+  // shows as no records, never as an error page.
+  const { data: linkRow } = await createAdminClient().from('share_links').select('agreement_id').eq('token_hash', hashToken(token)).maybeSingle();
+  const agreementId = linkRow ? String((linkRow as { agreement_id: string }).agreement_id) : null;
+  const proofRecords = agreementId ? await loadProofRecords(agreementId) : [];
+  const chain = compromisedChain(proofRecords);
+  const whatsappReady = await whatsappProofReady();
+  const rawTicket = searchParams.ticket ? readProofTicket(searchParams.ticket) : null;
+  const agreementTicket = rawTicket && rawTicket.p === 'agreement_approval' && rawTicket.a === agreementId ? rawTicket : null;
+  const changeTicket = rawTicket && rawTicket.p === 'change_approval' && rawTicket.a === agreementId && view.change && rawTicket.c === view.change.id ? rawTicket : null;
+  const codeSent = searchParams.code === 'sent';
+  const codePurpose = searchParams.purpose === 'change_approval' ? 'change_approval' : 'agreement_approval';
+  const codeChange = searchParams.change ?? null;
+
   return (
     <Shell>
       {!preview ? <OpenBeacon token={token} /> : <Notice info="Preview mode: the buttons are turned off and this view is not recorded as an open." />}
@@ -173,7 +257,7 @@ export default async function CustomerPage({ params, searchParams }: { params: {
       <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="How this works">
         {[
           { step: 'AGREE', line: 'Review the terms.' },
-          { step: 'VERIFY', line: 'Approve with your name.' },
+          { step: 'VERIFY', line: 'Approve with a WhatsApp code.' },
           { step: 'WORK', line: 'Pay deposit. Work starts.' },
           { step: 'PAY', line: 'Balance on delivery.' }
         ].map((s, i) => (
@@ -326,6 +410,32 @@ export default async function CustomerPage({ params, searchParams }: { params: {
             <div className="flex justify-between gap-4"><dt className="text-muted">Identity</dt><dd className="text-muted">—</dd></div>
           </dl>
         )}
+        <div className="mt-4 border-t border-line pt-4">
+          {proofRecords.length === 0 ? (
+            <p className="text-sm text-muted">No locked records yet. This agreement was created before verified proof was added, so the timeline below comes from the agreement record.</p>
+          ) : (
+            <>
+              <dl className="grid grid-cols-2 gap-3 text-sm">
+                <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Verification</dt><dd className="font-semibold text-navy">{chain.verified ? 'Verified by WhatsApp code' : 'Not verified by code'}</dd></div>
+                <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Chain check</dt><dd className={`font-semibold ${chain.ok ? 'text-ok' : 'text-bad'}`}>{chain.ok ? 'Intact' : 'FAILED — a record was changed'}</dd></div>
+                <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Changes detected</dt><dd className="font-semibold text-navy">{chain.changeCount}</dd></div>
+                <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Proof strength</dt><dd className="font-semibold text-navy">{chain.strength}</dd></div>
+              </dl>
+              <p className="mt-3 text-xs text-muted">Final fingerprint: <code className="break-all">{chain.lastHash ?? '—'}</code></p>
+              <ol className="mt-3 space-y-2 border-l-2 border-line pl-4">
+                {[...proofRecords].reverse().map((r) => (
+                  <li key={r.id} className="text-sm">
+                    <p className="font-semibold text-navy">{proofEventLabel(r.event_type)}{r.version_number !== null ? ` (v${r.version_number})` : ''}</p>
+                    <p className="text-muted"><LocalTime iso={r.created_at} />{r.actor_name ? ` · ${r.actor_name}` : ''}{r.verification_method === 'whatsapp_code' ? ` · WhatsApp code to ${maskPhone(r.verified_phone)}` : ''}</p>
+                    <p className="text-xs text-muted">Fingerprint {proofHashShort(r.hash)}</p>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+          <a href={`/a/${token}/proof`} className="btn-secondary mt-4 inline-flex items-center gap-2"><FileText size={16} aria-hidden="true" /> Download my PDF proof</a>
+          <p className="mt-2 text-xs text-muted">This is proof of approval, not a legal signature or an identity-document check. No account needed.</p>
+        </div>
       </section>
 
       <section className="rounded-2xl border border-line bg-white p-4 shadow-sm" aria-labelledby="progress-h">
@@ -373,6 +483,15 @@ export default async function CustomerPage({ params, searchParams }: { params: {
             </div>
           </div>
           <input type="hidden" name="version" value={view.version} />
+          {searchParams.ticket ? <input type="hidden" name="otp_ticket" value={searchParams.ticket} /> : null}
+          <VerificationCard
+            token={token}
+            purpose="agreement_approval"
+            changeId={null}
+            whatsappReady={whatsappReady}
+            codeSent={codeSent && codePurpose === 'agreement_approval'}
+            ticket={agreementTicket}
+          />
           <IdentityNote token={token} email={viewerEmail} />
           <DecisionFields clarifyHint="Required if you request changes or ask a question. Optional if you decline." />
           {preview ? null : (
@@ -397,8 +516,17 @@ export default async function CustomerPage({ params, searchParams }: { params: {
             <p className="text-sm text-muted">Includes an extra revision fee of {money(view.change.extra_revision_fee_minor as number)}. It is added to the new total above — you pay it as part of the project total, not as a separate charge.</p>
           ) : null}
           <p className="text-sm text-muted">The terms above under &quot;Current approved&quot; stay in force unless you approve this change.</p>
+          <VerificationCard
+            token={token}
+            purpose="change_approval"
+            changeId={view.change.id}
+            whatsappReady={whatsappReady}
+            codeSent={codeSent && codePurpose === 'change_approval' && codeChange === view.change.id}
+            ticket={changeTicket}
+          />
           <form action={decideChangeAction.bind(null, token)} className="space-y-4">
             <input type="hidden" name="change_id" value={view.change.id} />
+            {searchParams.ticket ? <input type="hidden" name="otp_ticket" value={searchParams.ticket} /> : null}
             <IdentityNote token={token} email={viewerEmail} />
             <DecisionFields clarifyHint="Required if you ask for clarification. Optional if you reject." />
             {preview ? null : (
