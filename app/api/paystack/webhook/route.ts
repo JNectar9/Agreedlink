@@ -5,7 +5,7 @@ import { chargeEventKey, isPlausibleReference, isValidPaystackSignature, verifyP
 import { REVERSAL_EVENTS, reversalReference } from '@/lib/paystack-charges';
 import { recordAffiliateCommission } from '@/lib/affiliate-commission';
 import { appendProofRecordOnce } from '@/lib/proof';
-import { sendDepositConfirmationWhatsApp } from '@/lib/whatsapp-change-flow';
+import { sendBalancePaidWhatsApp, sendDepositConfirmationWhatsApp } from '@/lib/whatsapp-change-flow';
 
 // Paystack calls this URL server to server. It carries no login cookie, so it is deliberately outside /dashboard
 // (the middleware only guards /dashboard, /portal and /affiliate). Its protection is the HMAC SHA-512 signature below.
@@ -169,7 +169,7 @@ export async function POST(req: NextRequest) {
       return await finish('failed', 500, rpcError.message);
     }
 
-    if (outcome === 'activated' || outcome === 'already_processed' || outcome === 'credits_granted' || outcome === 'deposit_recorded') {
+    if (outcome === 'activated' || outcome === 'already_processed' || outcome === 'credits_granted' || outcome === 'deposit_recorded' || outcome === 'balance_recorded') {
       // Lock a paid deposit into the proof chain. The return page does the
       // same independently; the dedupe key keeps only one row. A failed append
       // is logged, never allowed to fail the webhook: the payment is recorded.
@@ -195,6 +195,36 @@ export async function POST(req: NextRequest) {
             }, db);
           } catch (err) {
             console.error('[paystack-webhook] deposit WhatsApp confirmation failed', err instanceof Error ? err.message : 'unknown error');
+          }
+        }
+      }
+      // Lock a paid balance into the proof chain, the same way as a deposit.
+      // The return page does the same independently; the dedupe key keeps
+      // only one row. A failed append is logged, never allowed to fail the
+      // webhook: the payment is recorded.
+      if (outcome === 'balance_recorded' || outcome === 'already_processed') {
+        const { data: txRow } = await db.from('paystack_transactions').select('plan, agreement_id, amount_minor, currency').eq('reference', reference).maybeSingle();
+        const tx = txRow as { plan?: string; agreement_id?: string | null; amount_minor?: number; currency?: string } | null;
+        if (tx?.plan === 'balance' && tx.agreement_id) {
+          await appendProofRecordOnce({
+            agreementId: String(tx.agreement_id),
+            eventType: 'balance_paid',
+            actorType: 'customer',
+            detail: { amount_minor: Number(tx.amount_minor ?? 0), currency: String(tx.currency ?? 'NGN'), reference },
+            dedupeKey: reference
+          }, db);
+          // Tell the customer on WhatsApp that the balance landed. Best-effort:
+          // a missing number or WhatsApp not set up yet never fails the webhook.
+          try {
+            const { data: agreementRow } = await db.from('agreements').select('current_amount_minor').eq('id', tx.agreement_id).maybeSingle();
+            await sendBalancePaidWhatsApp({
+              agreementId: String(tx.agreement_id),
+              paidMinor: Number(tx.amount_minor ?? 0),
+              currency: String(tx.currency ?? 'NGN'),
+              totalMinor: Number((agreementRow as { current_amount_minor?: number } | null)?.current_amount_minor ?? Number(tx.amount_minor ?? 0))
+            }, db);
+          } catch (err) {
+            console.error('[paystack-webhook] balance WhatsApp confirmation failed', err instanceof Error ? err.message : 'unknown error');
           }
         }
       }
