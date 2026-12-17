@@ -28,8 +28,9 @@ import { AgreementTools } from '@/components/AgreementTools';
 import { ShareReview } from '@/components/ShareReview';
 import { ComparisonTable } from '@/components/ComparisonTable';
 import {
-  cancelAgreementAction, completeAgreementAction, postProgressUpdateAction, proposeChangeAction, regenerateLinkAction, reverifyProofAction, retryDepositRefundAction, revokeLinkAction, withdrawChangeAction
+  acceptSettlementAction, cancelAgreementAction, completeAgreementAction, declineCancellationRequestAction, postProgressUpdateAction, proposeChangeAction, proposeSettlementAction, raiseDisputeAction, regenerateLinkAction, rejectSettlementAction, resolveDisputeAction, reverifyProofAction, retryDepositRefundAction, revokeLinkAction, withdrawChangeAction
 } from '../../actions';
+import { balanceDueState, cancellationTermsLabel, depositMinorFor, DISPUTE_REASONS, disputeReasonLabel, financialTermsOf, suggestedRefund, type DisputeRow, type SettlementRow } from '@/lib/flexible-payments';
 
 export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,6 +41,32 @@ type DepositRow = { amount_minor: number; currency: string; paid_at: string };
 type RefundRow = { amount_minor: number; currency: string; status: string; error: string | null; processed_at: string | null };
 type ProgressRow = { id: string; body: string; percent: number; created_at: string };
 
+/** Propose a settlement figure: refund, work done and expenses, with the message behind the figure. Amounts are typed in the agreement's currency. */
+function OwnerSettlementForm({ agreementId, currency, depositPaidMinor, totalMinor, progressPercent, title }: {
+  agreementId: string;
+  currency: string;
+  depositPaidMinor: number;
+  totalMinor: number;
+  progressPercent: number;
+  title: string;
+}) {
+  const workMinor = Math.round(totalMinor * progressPercent / 100);
+  const suggested = suggestedRefund(depositPaidMinor, workMinor, 0);
+  return (
+    <form action={proposeSettlementAction.bind(null, agreementId)} className="mt-3 space-y-3 border-t border-line pt-3">
+      <p className="text-sm font-semibold text-navy">{title}</p>
+      <p className="text-sm text-muted">A fair starting point: deposit minus work done minus expenses. Suggested refund: {formatMinorSafe(suggested, currency)}.</p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div><label htmlFor="o-refund" className="label">Refund</label><input id="o-refund" name="refund" inputMode="decimal" required placeholder="0.00" defaultValue={(suggested / 100).toString()} className="input" /></div>
+        <div><label htmlFor="o-work" className="label">Work done</label><input id="o-work" name="work" inputMode="decimal" required placeholder="0.00" defaultValue={(workMinor / 100).toString()} className="input" /></div>
+        <div><label htmlFor="o-expenses" className="label">Expenses</label><input id="o-expenses" name="expenses" inputMode="decimal" required placeholder="0.00" defaultValue="0" className="input" /></div>
+      </div>
+      <div><label htmlFor="o-message" className="label">Message</label><textarea id="o-message" name="message" rows={2} maxLength={2000} required className="input" placeholder="Why this figure is fair." /></div>
+      <SubmitButton>Propose this settlement</SubmitButton>
+    </form>
+  );
+}
+
 export default async function AgreementPage({ params, searchParams }: { params: { id: string }; searchParams: { error?: string; ok?: string } }) {
   if (!UUID.test(params.id)) notFound();
   const { supabase, profile } = await requireSession();
@@ -47,7 +74,7 @@ export default async function AgreementPage({ params, searchParams }: { params: 
   if (!row) notFound();
   const a = row as AgreementRow;
 
-  const [versionsRes, changesRes, eventsRes, linkRes, approvalsRes, messagesRes, attachmentsRes, limitsRes, depositRes, progressRes, refundRes, proofRes, customerRes] = await Promise.all([
+  const [versionsRes, changesRes, eventsRes, linkRes, approvalsRes, messagesRes, attachmentsRes, limitsRes, depositRes, progressRes, refundRes, proofRes, customerRes, settlementsRes, disputesRes, balanceRes] = await Promise.all([
     supabase.from('agreement_versions').select('version_number, terms, change_request_id').eq('agreement_id', a.id),
     supabase.from('change_requests').select('*').eq('agreement_id', a.id).order('created_at', { ascending: false }),
     supabase.from('agreement_events').select('*').eq('agreement_id', a.id).order('id', { ascending: false }),
@@ -64,7 +91,13 @@ export default async function AgreementPage({ params, searchParams }: { params: 
     supabase.from('proof_records').select('*').eq('agreement_id', a.id).order('id', { ascending: true }),
     // The linked customer's phone, for the direct wa.me send buttons below.
     // A missing customer or number simply hides the buttons.
-    supabase.from('customers').select('phone').eq('id', a.customer_id ?? '00000000-0000-0000-0000-000000000000').maybeSingle()
+    supabase.from('customers').select('phone').eq('id', a.customer_id ?? '00000000-0000-0000-0000-000000000000').maybeSingle(),
+    // Settlement thread, disputes and the paid balance. These tables arrive
+    // with migration 20261124; before it runs these queries fail and the
+    // settlement section shows nothing, never an error page.
+    supabase.from('agreement_settlements').select('*').eq('agreement_id', a.id).order('created_at', { ascending: false }),
+    supabase.from('agreement_disputes').select('*').eq('agreement_id', a.id).order('created_at', { ascending: false }),
+    supabase.from('agreement_balance_payments').select('amount_minor, currency, paid_at').eq('agreement_id', a.id).maybeSingle()
   ]);
 
   const current = (versionsRes.data ?? []).find((v) => v.version_number === a.current_version)?.terms as Terms | undefined;
@@ -91,14 +124,32 @@ export default async function AgreementPage({ params, searchParams }: { params: 
   })();
   const money = (m: number) => formatMinorSafe(m, a.currency);
 
-  // Summary strip. Deposit is 50% of the total; balance is the rest, due on delivery.
-  // The paid deposit comes from the agreement_deposits table, written only by the
-  // server after Paystack verifies the payment. "Not paid yet" is shown until then.
+  // Summary strip. The deposit is depositPercent of the total; the balance is
+  // the rest, due when the agreed trigger is met. The paid deposit comes from
+  // the agreement_deposits table, written only by the server after Paystack
+  // verifies the payment. "Not paid yet" is shown until then.
   const deposit = (depositRes.data ?? null) as DepositRow | null;
   const refund = (refundRes.data ?? null) as RefundRow | null;
-  const depositMinor = Math.round(a.current_amount_minor / 2);
+  const fin = financialTermsOf(current);
+  const depositMinor = depositMinorFor(a.current_amount_minor, fin.depositPercent);
   const depositPaidMinor = deposit ? deposit.amount_minor : 0;
+  const balancePaidMinor = (balanceRes.data as DepositRow | null)?.amount_minor ?? 0;
   const balanceMinor = a.current_amount_minor - depositPaidMinor;
+  const due = balanceDueState({
+    status: a.status,
+    totalMinor: a.current_amount_minor,
+    depositPaidMinor,
+    balancePaidMinor,
+    trigger: fin.balanceDueTrigger,
+    dueDate: fin.balanceDueDate,
+    deliveryDate: a.current_delivery_date
+  });
+  const settlements = ((settlementsRes.data ?? []) as SettlementRow[]);
+  const settlement = settlements[0] ?? null;
+  const settlementOpen = settlement !== null && (settlement.status === 'open' || settlement.status === 'disputed');
+  const disputes = ((disputesRes.data ?? []) as DisputeRow[]);
+  const dispute = disputes[0] ?? null;
+  const disputeOpen = dispute !== null && dispute.status === 'open';
   // Revisions used is the STORED counter (migration 20261112), incremented when a
   // change is approved — not derived from the change list on this page.
   const revisionsUsed = a.revisions_used ?? 0;
@@ -146,10 +197,13 @@ export default async function AgreementPage({ params, searchParams }: { params: 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="Agreement summary">
         <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Total</p><p className="mt-1 text-xl font-bold text-navy">{money(a.current_amount_minor)}</p></div>
         <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Delivery</p><p className="mt-1 text-xl font-bold text-navy">{formatPlainDate(a.current_delivery_date)}</p></div>
-        <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Deposit (50%)</p><p className="mt-1 text-xl font-bold text-navy">{money(depositMinor)}</p><p className="text-xs text-muted">{deposit ? `Paid ${money(deposit.amount_minor)} on ${formatDateTime(deposit.paid_at, tz)}` : 'Not paid yet'}</p></div>
-        <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Balance due on delivery</p><p className="mt-1 text-xl font-bold text-navy">{money(balanceMinor)}</p></div>
+        <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Deposit ({fin.depositPercent}%)</p><p className="mt-1 text-xl font-bold text-navy">{money(depositMinor)}</p><p className="text-xs text-muted">{deposit ? `Paid ${money(deposit.amount_minor)} on ${formatDateTime(deposit.paid_at, tz)}` : 'Not paid yet'}</p></div>
+        <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">{due.label}</p><p className="mt-1 text-xl font-bold text-navy">{money(due.outstandingMinor)}</p><p className="text-xs text-muted">{balancePaidMinor > 0 ? `Paid ${money(balancePaidMinor)}` : due.due ? 'Due now — the customer can pay from their link' : 'Not due yet'}</p></div>
         <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Revisions left</p><p className="mt-1 text-xl font-bold text-navy">{revisionsLeft} of {current.included_revisions}</p><p className="text-xs text-muted">{revisionsUsed} used · live count{revisionsExtra > 0 ? ` · ${revisionsExtra} extra` : ''}</p></div>
       </section>
+      {due.due && customerPhoneDigits && built ? (
+        <p><a className="btn-secondary inline-flex items-center gap-2" target="_blank" rel="noopener noreferrer" href={buildWhatsAppLink(customerPhoneDigits, `Hi ${a.client_name}, the balance of ${money(due.outstandingMinor)} for "${a.project_name}" is now due. Pay it here: ${built.url}`)}><MessageSquare size={16} aria-hidden="true" /> Remind customer on WhatsApp — balance due {money(due.outstandingMinor)}</a></p>
+      ) : null}
       <AgreementTools agreementId={a.id} />
 
       {refund ? (
@@ -180,12 +234,80 @@ export default async function AgreementPage({ params, searchParams }: { params: 
           <div><dt className="font-medium text-navy">Delivery date</dt><dd>{formatPlainDate(a.current_delivery_date)}</dd></div>
           <div><dt className="font-medium text-navy">Included revisions</dt><dd>{current.included_revisions}{current.revision_definition ? ` - ${current.revision_definition}` : ''}</dd></div>
           <div><dt className="font-medium text-navy">Extra work</dt><dd>{pricingLabel(current)}</dd></div>
+          <div><dt className="font-medium text-navy">Deposit</dt><dd>{fin.depositPercent}% of the total ({money(depositMinor)})</dd></div>
+          <div><dt className="font-medium text-navy">Balance due</dt><dd>{due.label}</dd></div>
+          <div><dt className="font-medium text-navy">If cancelled</dt><dd>{cancellationTermsLabel(fin)}</dd></div>
           <div className="sm:col-span-2"><dt className="font-medium text-navy">Description</dt><dd className="whitespace-pre-wrap">{current.description}</dd></div>
           <div className="sm:col-span-2"><dt className="font-medium text-navy">Deliverables</dt><dd className="whitespace-pre-wrap">{current.deliverables}</dd></div>
           {current.excluded_work ? <div className="sm:col-span-2"><dt className="font-medium text-navy">Work not included</dt><dd className="whitespace-pre-wrap">{current.excluded_work}</dd></div> : null}
           {current.payment_terms_text ? <div className="sm:col-span-2"><dt className="font-medium text-navy">Payment terms (information only)</dt><dd className="whitespace-pre-wrap">{current.payment_terms_text}</dd></div> : null}
         </dl>
       </section>
+
+      {(a.status === 'approved' || a.status === 'cancelled' || a.status === 'completed') && (deposit || settlement || dispute) ? (
+        <section className="card" aria-labelledby="settlement-h">
+          <h2 id="settlement-h" className="text-lg">Cancellation and settlement</h2>
+          <p className="mt-1 text-sm text-muted">Agreed cancellation terms: {cancellationTermsLabel(fin)}. No refund moves until both sides agree the same figure.</p>
+          {settlement && settlement.status === 'accepted' ? (
+            <p className="mt-3 text-sm">Settlement agreed — refund {settlement.refund_minor !== null ? money(settlement.refund_minor) : '—'}. {refund ? (refund.status === 'refunded' ? 'Refunded to the customer’s card.' : refund.status === 'failed' ? 'Refund failed — do it manually in Paystack.' : 'Refund on its way.') : settlement.refund_minor === 0 ? 'No refund — the business keeps the deposit, as agreed.' : ''}</p>
+          ) : settlementOpen && settlement.kind === 'request' ? (
+            <div className="mt-3 space-y-3">
+              <p className="text-sm">The customer asked to cancel: “{settlement.message}”</p>
+              <OwnerSettlementForm agreementId={a.id} currency={a.currency} depositPaidMinor={depositPaidMinor} totalMinor={a.current_amount_minor} progressPercent={progressPercent} title="Propose a refund figure" />
+              <form action={declineCancellationRequestAction.bind(null, a.id, settlement.id)}><SubmitButton variant="secondary">Decline the request — the agreement continues</SubmitButton></form>
+            </div>
+          ) : settlementOpen && settlement.kind === 'proposal' && settlement.proposed_by === 'customer' ? (
+            <div className="mt-3 space-y-3">
+              <p className="text-sm">The customer proposed a settlement: refund <strong>{settlement.refund_minor !== null ? money(settlement.refund_minor) : '—'}</strong> (work {money(settlement.work_completed_minor)}, expenses {money(settlement.expenses_minor)}).</p>
+              <p className="text-sm text-muted">“{settlement.message}”</p>
+              {settlement.status === 'disputed' ? (
+                <p className="rounded-xl bg-warn-bg p-3 text-sm text-warn">This proposal is frozen while the dispute is open. It cannot be accepted — propose a new figure below instead.</p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  <form action={acceptSettlementAction.bind(null, a.id, settlement.id)}><SubmitButton>Accept this settlement</SubmitButton></form>
+                  <form action={rejectSettlementAction.bind(null, a.id, settlement.id)}><SubmitButton variant="secondary">Reject this proposal</SubmitButton></form>
+                </div>
+              )}
+              <OwnerSettlementForm agreementId={a.id} currency={a.currency} depositPaidMinor={depositPaidMinor} totalMinor={a.current_amount_minor} progressPercent={progressPercent} title="Or counter with your own figure" />
+            </div>
+          ) : settlementOpen && settlement.kind === 'proposal' && settlement.proposed_by === 'creator' ? (
+            <p className="mt-3 text-sm">You proposed a refund of <strong>{settlement.refund_minor !== null ? money(settlement.refund_minor) : '—'}</strong>. Waiting for the customer to accept, counter or reject it on their link.</p>
+          ) : settlement && (settlement.status === 'rejected' || settlement.status === 'superseded') ? (
+            <p className="mt-3 text-sm text-muted">The last settlement proposal was rejected. The existing terms stay in place.</p>
+          ) : a.status === 'cancelled' ? (
+            <OwnerSettlementForm agreementId={a.id} currency={a.currency} depositPaidMinor={depositPaidMinor} totalMinor={a.current_amount_minor} progressPercent={progressPercent} title="Propose a refund figure" />
+          ) : (
+            <p className="mt-3 text-sm text-muted">No settlement open. The customer can ask to cancel from their link, and you can propose a figure once they do — or cancel the agreement yourself below.</p>
+          )}
+          {disputeOpen && dispute ? (
+            <div className="mt-4 space-y-3 border-t border-line pt-4">
+              <p className="text-sm"><span className="font-semibold text-navy">Dispute open</span> — {disputeReasonLabel(dispute.reason)}, raised by {dispute.raised_by === 'creator' ? 'you' : 'the customer'}.</p>
+              <p className="text-sm text-muted">“{dispute.statement}”</p>
+              <form action={resolveDisputeAction.bind(null, a.id, dispute.id)} className="space-y-3">
+                <div><label htmlFor="resolve-text" className="label">How was it resolved? (no money moves here — a refund goes through an accepted settlement)</label><textarea id="resolve-text" name="resolution" rows={2} maxLength={2000} required className="input" /></div>
+                <SubmitButton variant="secondary">Record the resolution</SubmitButton>
+              </form>
+            </div>
+          ) : dispute && dispute.status === 'resolved' ? (
+            <p className="mt-4 text-sm text-muted">Dispute resolved: {dispute.resolution ?? 'Recorded.'}</p>
+          ) : (settlement || a.status === 'cancelled' || a.status === 'completed') ? (
+            <form action={raiseDisputeAction.bind(null, a.id)} className="mt-4 space-y-3 border-t border-line pt-4">
+              <p className="text-sm font-semibold text-navy">Raise a dispute</p>
+              <p className="text-sm text-muted">If you cannot agree on a settlement, raise a dispute. Both sides state their case against the same record, and no refund moves until it is resolved.</p>
+              <div>
+                <label htmlFor="dispute-reason" className="label">What is the dispute about?</label>
+                <select id="dispute-reason" name="reason" required className="input">
+                  {DISPUTE_REASONS.map((r) => (
+                    <option key={r.value} value={r.value}>{r.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div><label htmlFor="dispute-statement" className="label">Your side, in your own words</label><textarea id="dispute-statement" name="statement" rows={3} maxLength={2000} required className="input" /></div>
+              <SubmitButton variant="secondary">Raise a dispute</SubmitButton>
+            </form>
+          ) : null}
+        </section>
+      ) : null}
 
       <section className="card" aria-labelledby="proof-h">
         <h2 id="proof-h" className="flex items-center gap-2 text-lg"><ShieldCheck size={18} aria-hidden="true" /> Verified proof</h2>
@@ -366,7 +488,7 @@ export default async function AgreementPage({ params, searchParams }: { params: 
       {['awaiting_approval', 'approved'].includes(a.status) && !open ? (
         <section className="card" aria-labelledby="cancel-h">
           <h2 id="cancel-h" className="text-lg">Cancel this agreement</h2>
-          <p className="mt-1 text-sm text-muted">Cancelling stops the customer link. For paid plans it frees a place under your plan limit. A trial agreement still counts toward your 3 trial agreements in total. The agreement and its history are kept.</p>
+          <p className="mt-1 text-sm text-muted">Cancelling stops the customer link. For paid plans it frees a place under your plan limit. A trial agreement still counts toward your 3 trial agreements in total. The agreement and its history are kept. Before work starts the deposit is refunded in full automatically; once work has started there is no automatic refund — the refund is agreed as a settlement instead.</p>
           <details className="mt-3">
             <summary className="btn-danger inline-flex cursor-pointer list-none">Cancel agreement</summary>
             <form action={cancelAgreementAction.bind(null, a.id)} className="mt-3 space-y-2">
