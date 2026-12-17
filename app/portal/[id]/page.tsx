@@ -8,6 +8,7 @@ import { describeIdentity } from '@/lib/identity';
 import { formatDeltaMinor, formatMinorSafe } from '@/lib/money';
 import { formatDateTime, formatPlainDate } from '@/lib/time';
 import { pricingLabel, type Terms } from '@/lib/terms';
+import { balanceDueLabel, depositMinorFor, financialTermsOf } from '@/lib/flexible-payments';
 import type { DisplayStatus } from '@/lib/data';
 
 export const dynamic = 'force-dynamic';
@@ -35,7 +36,8 @@ export default async function PortalAgreementPage({ params }: { params: { id: st
   const revisionsUsed = a.revisions_used ?? 0;
   const revisionsLeft = Math.max(0, t.included_revisions - revisionsUsed);
   const revisionsExtra = Math.max(0, revisionsUsed - t.included_revisions);
-  const depositMinor = Math.round(a.amount_minor / 2);
+  const fin = financialTermsOf(t);
+  const depositMinor = depositMinorFor(a.amount_minor, fin.depositPercent);
   const progressPercent = a.progress_percent ?? 0;
   const progressUpdates = a.progress ?? [];
 
@@ -64,9 +66,9 @@ export default async function PortalAgreementPage({ params }: { params: { id: st
       <section className="card" aria-label="Deposit">
         <h2 className="text-lg">Deposit</h2>
         {a.deposit ? (
-          <p className="mt-2 text-sm">Deposit paid: <span className="font-semibold text-navy">{formatMinorSafe(a.deposit.amount_minor, a.deposit.currency)}</span> on {formatDateTime(a.deposit.paid_at, tz)}. Balance due on delivery: <span className="font-semibold text-navy">{formatMinorSafe(a.amount_minor - a.deposit.amount_minor, a.currency)}</span>.</p>
+          <p className="mt-2 text-sm">Deposit paid: <span className="font-semibold text-navy">{formatMinorSafe(a.deposit.amount_minor, a.deposit.currency)}</span> on {formatDateTime(a.deposit.paid_at, tz)}. {balanceDueLabel(fin.balanceDueTrigger, fin.balanceDueDate, a.delivery_date)}: <span className="font-semibold text-navy">{formatMinorSafe(a.amount_minor - a.deposit.amount_minor, a.currency)}</span>.</p>
         ) : (
-          <p className="mt-2 text-sm text-muted">Deposit due (50%): {formatMinorSafe(depositMinor, a.currency)}. Balance on delivery: {formatMinorSafe(a.amount_minor - depositMinor, a.currency)}. Use the private link the business sent you to pay the deposit by card.</p>
+          <p className="mt-2 text-sm text-muted">Deposit due ({fin.depositPercent}%): {formatMinorSafe(depositMinor, a.currency)}. {balanceDueLabel(fin.balanceDueTrigger, fin.balanceDueDate, a.delivery_date)}: {formatMinorSafe(a.amount_minor - depositMinor, a.currency)}. Use the private link the business sent you to pay the deposit by card.</p>
         )}
       </section>
 
