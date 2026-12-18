@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { isPaystackCurrency, parseMoneyToMinor } from './money';
 import type { Terms } from './terms';
-import type { DisputeReason } from './flexible-payments';
+import { generatePaymentTermsText, type DisputeReason } from './flexible-payments';
 
 export type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -38,7 +38,6 @@ const agreementSchema = z.object({
   excluded_work: optionalText(2000),
   additional_work_pricing: z.enum(['quote_first', 'hourly', 'fixed_per_item']),
   additional_work_price: optionalText(30),
-  payment_terms_text: optionalText(2000),
   deposit_percent: z.coerce.number().int().min(0).max(100).optional().default(50),
   balance_due_trigger: z.enum(['on_completion', 'on_delivery', 'on_date']).optional().default('on_completion'),
   balance_due_date: optionalDate,
@@ -87,7 +86,18 @@ export function parseAgreementForm(input: Record<string, unknown>): Result<{ ter
       excluded_work: v.excluded_work,
       additional_work_pricing: v.additional_work_pricing,
       additional_work_price_minor: extra,
-      payment_terms_text: v.payment_terms_text,
+      // The paragraph is generated from the agreed numbers, never typed: typed
+      // text once disagreed with the total. Anything submitted under the old
+      // field name is ignored — the schema above no longer reads it.
+      payment_terms_text: generatePaymentTermsText({
+        totalMinor: amount,
+        currency: v.currency,
+        depositPercent: v.deposit_percent,
+        balanceDueTrigger: v.balance_due_trigger,
+        balanceDueDate: v.balance_due_trigger === 'on_date' ? v.balance_due_date || null : null,
+        cancellationTerms: v.cancellation_terms,
+        cancellationTermsText: v.cancellation_terms === 'custom' ? v.cancellation_terms_text : ''
+      }),
       deposit_percent: v.deposit_percent,
       balance_due_trigger: v.balance_due_trigger,
       balance_due_date: v.balance_due_trigger === 'on_date' ? v.balance_due_date || null : null,
