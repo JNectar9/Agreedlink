@@ -6,7 +6,6 @@ export type TemplateValues = {
   revision_definition?: string;
   excluded_work?: string;
   additional_work_pricing?: 'quote_first' | 'hourly' | 'fixed_per_item';
-  payment_terms_text?: string;
 };
 
 export type Template = { id: string; name: string; summary: string; values: TemplateValues };
@@ -23,7 +22,6 @@ export const TEMPLATES: Template[] = [
       revision_definition: 'A revision is a change to an existing concept. A new concept or a new direction counts as additional work.',
       excluded_work: 'Packaging, printed materials, website design, trademark registration',
       additional_work_pricing: 'quote_first',
-      payment_terms_text: 'Half before work begins and half before final files are delivered.'
     }
   },
   {
@@ -37,7 +35,6 @@ export const TEMPLATES: Template[] = [
       revision_definition: 'A revision is a change to existing pages after the first full draft. New pages or new features count as additional work.',
       excluded_work: 'Writing page content, photography, hosting fees, ongoing maintenance',
       additional_work_pricing: 'hourly',
-      payment_terms_text: 'Half before work begins and half on delivery.'
     }
   },
   {
@@ -51,7 +48,6 @@ export const TEMPLATES: Template[] = [
       revision_definition: 'A revision is a change to the editing of delivered images. Extra shoots or locations count as additional work.',
       excluded_work: 'Printing, albums, travel outside the agreed location',
       additional_work_pricing: 'quote_first',
-      payment_terms_text: 'A deposit secures the date, and the balance is due before delivery.'
     }
   },
   {
@@ -65,7 +61,6 @@ export const TEMPLATES: Template[] = [
       revision_definition: 'A revision is a small adjustment to the agreed specification. Changes to materials, size, or design count as additional work.',
       excluded_work: 'Anything not listed under deliverables',
       additional_work_pricing: 'fixed_per_item',
-      payment_terms_text: 'A deposit before work begins and the balance on delivery.'
     }
   }
 ];
