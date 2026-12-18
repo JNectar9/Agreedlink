@@ -69,11 +69,6 @@ export default async function NewAgreementPage({ searchParams }: { searchParams:
             </div>
             <div><label htmlFor="additional_work_price" className="label">Extra work price</label><input id="additional_work_price" name="additional_work_price" inputMode="decimal" className="input" /><p className="hint">Needed only for hourly or per-item pricing.</p></div>
           </div>
-          <div>
-            <label htmlFor="payment_terms_text" className="label">Payment terms (information only)</label>
-            <textarea id="payment_terms_text" name="payment_terms_text" maxLength={2000} rows={3} defaultValue={v.payment_terms_text} className="input" />
-            <p className="hint">AgreedLink records this text. Deposits and balances are collected by card through Paystack.</p>
-          </div>
         </fieldset>
 
         <fieldset className={`card ${field}`}>
