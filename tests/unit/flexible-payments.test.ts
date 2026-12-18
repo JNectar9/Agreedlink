@@ -8,6 +8,7 @@ import {
   cancellationTermsLabel,
   depositMinorFor,
   financialTermsOf,
+  generatePaymentTermsText,
   suggestedRefund
 } from '@/lib/flexible-payments';
 import { proofEventLabel } from '@/lib/proof-core';
@@ -218,6 +219,51 @@ describe('parseSettlementProposal', () => {
   it('refuses negative work and a missing message', () => {
     expect(parseSettlementProposal({ ...base, work: '-1.00' }, 'NGN', 225000).ok).toBe(false);
     expect(parseSettlementProposal({ ...base, message: '' }, 'NGN', 225000).ok).toBe(false);
+  });
+});
+
+describe('generatePaymentTermsText', () => {
+  const base = {
+    totalMinor: 55000000,
+    currency: 'NGN',
+    depositPercent: 50,
+    balanceDueTrigger: 'on_completion' as const,
+    balanceDueDate: null,
+    cancellationTerms: 'fair_settlement' as const,
+    cancellationTermsText: ''
+  };
+
+  it('builds the paragraph from the agreed numbers — 50% of ₦550,000 due on completion', () => {
+    expect(generatePaymentTermsText(base)).toBe(
+      'A 50% deposit of ₦275,000.00 is due now. The remaining ₦275,000.00 is due on completion. If the agreement is cancelled after work starts, the refund is agreed between both sides based on the work done and expenses.'
+    );
+  });
+
+  it('puts the date in for an on-date trigger', () => {
+    expect(generatePaymentTermsText({ ...base, balanceDueTrigger: 'on_date', balanceDueDate: '2026-12-20' })).toContain(
+      'The remaining ₦275,000.00 is due on December 20, 2026.'
+    );
+    expect(generatePaymentTermsText({ ...base, balanceDueTrigger: 'on_delivery' })).toContain('is due on delivery.');
+  });
+
+  it('takes 30% of ₦100,000', () => {
+    expect(generatePaymentTermsText({ ...base, totalMinor: 10000000, depositPercent: 30 })).toBe(
+      'A 30% deposit of ₦30,000.00 is due now. The remaining ₦70,000.00 is due on completion. If the agreement is cancelled after work starts, the refund is agreed between both sides based on the work done and expenses.'
+    );
+  });
+
+  it('covers a full upfront payment and the other cancellation terms', () => {
+    expect(generatePaymentTermsText({ ...base, depositPercent: 100 })).toContain('The full amount of ₦550,000.00 is due now, before work begins.');
+    expect(generatePaymentTermsText({ ...base, depositPercent: 0 })).toContain('No deposit. The full amount of ₦550,000.00 is due on completion.');
+    expect(generatePaymentTermsText({ ...base, cancellationTerms: 'full_refund_before_work' })).toContain(
+      'If the agreement is cancelled before work starts, the deposit is refunded in full.'
+    );
+    expect(generatePaymentTermsText({ ...base, cancellationTerms: 'deposit_covers_work' })).toContain(
+      'If the agreement is cancelled, the deposit covers the work done and materials used.'
+    );
+    expect(generatePaymentTermsText({ ...base, cancellationTerms: 'custom', cancellationTermsText: 'We split any loss evenly.' })).toContain(
+      'We split any loss evenly.'
+    );
   });
 });
 
