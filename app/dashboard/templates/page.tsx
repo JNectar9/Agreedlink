@@ -85,7 +85,6 @@ export default async function TemplatesPage({ searchParams }: { searchParams: { 
               </div>
               <div><label htmlFor="revision_definition" className="label">What counts as a revision</label><textarea id="revision_definition" name="revision_definition" rows={2} maxLength={TEMPLATE_LIMITS.revision_definition} className="input" /></div>
               <div><label htmlFor="excluded_work" className="label">Work that is not included</label><textarea id="excluded_work" name="excluded_work" rows={2} maxLength={TEMPLATE_LIMITS.excluded_work} className="input" /></div>
-              <div><label htmlFor="payment_terms_text" className="label">Payment terms (information only)</label><textarea id="payment_terms_text" name="payment_terms_text" rows={3} maxLength={TEMPLATE_LIMITS.payment_terms_text} className="input" /></div>
               <p className="hint">Prices, dates and customer details are not saved in a template. You enter those for each agreement.</p>
               <SubmitButton pendingText="Saving..." className="w-full sm:w-auto">Save template</SubmitButton>
             </fieldset>
