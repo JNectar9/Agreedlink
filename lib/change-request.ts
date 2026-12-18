@@ -1,4 +1,5 @@
 import { currencyExponent, parseMoneyToMinor } from './money';
+import { financialTermsOf, generatePaymentTermsText } from './flexible-payments';
 import { compareTerms, type Terms } from './terms';
 
 export type PriceMode = 'none' | 'add' | 'reduce';
@@ -65,6 +66,19 @@ export function parseChangeProposal(input: Record<string, unknown>, current: Ter
   if (!total.ok) return total;
 
   const proposed: Terms = { ...current, amount_minor: total.total, delivery_date: delivery, included_revisions: revisions, deliverables, excluded_work: excluded };
+  // A price change changes the deposit and the balance, so the paragraph is
+  // generated again from the new total — the old text would be stale, the
+  // same way typed text once disagreed with the total at creation.
+  const terms = financialTermsOf(proposed);
+  proposed.payment_terms_text = generatePaymentTermsText({
+    totalMinor: proposed.amount_minor,
+    currency: proposed.currency,
+    depositPercent: terms.depositPercent,
+    balanceDueTrigger: terms.balanceDueTrigger,
+    balanceDueDate: terms.balanceDueDate,
+    cancellationTerms: terms.cancellationTerms,
+    cancellationTermsText: terms.cancellationTermsText
+  });
   if (!compareTerms(current, proposed).some((row) => row.changed)) {
     return { ok: false, error: 'Nothing changed. Change the price, deadline, revisions or scope first.' };
   }
