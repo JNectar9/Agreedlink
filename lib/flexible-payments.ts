@@ -6,6 +6,7 @@
 // trigger and the cancellation terms are part of the agreement from the start,
 // so a disagreement refers back to what was originally agreed.
 import { formatMinor } from './money';
+import { formatPlainDate } from './time';
 import type { BalanceDueTrigger, CancellationTerms, Terms } from './terms';
 
 /** What an agreement's financial terms are, with the defaults older terms read as. */
@@ -151,6 +152,55 @@ export function cancellationTermsLabel(terms: FinancialTerms): string {
 export function depositLine(totalMinor: number, depositPercent: number, currency: string): string {
   if (depositPercent <= 0) return 'No deposit — full amount due';
   return `Deposit (${depositPercent}%) — ${formatMinor(depositMinorFor(totalMinor, depositPercent), currency)}`;
+}
+
+/**
+ * The payment-terms paragraph, built from the agreed numbers — never typed.
+ * Typed text once said ₦125,000 on a ₦550,000 agreement, so the paragraph is
+ * generated from the financial terms at creation (and again on a price
+ * change) and stored like any other term. Short wording, amounts formatted
+ * like the rest of the site. E.g. 50% of ₦550,000 due on completion:
+ * "A 50% deposit of ₦275,000.00 is due now. The remaining ₦275,000.00 is due
+ * on completion. If the agreement is cancelled after work starts, the refund
+ * is agreed between both sides based on the work done and expenses."
+ */
+export function generatePaymentTermsText(input: {
+  totalMinor: number;
+  currency: string;
+  depositPercent: number;
+  balanceDueTrigger: BalanceDueTrigger;
+  balanceDueDate: string | null;
+  cancellationTerms: CancellationTerms;
+  cancellationTermsText: string;
+}): string {
+  const depositMinor = depositMinorFor(input.totalMinor, input.depositPercent);
+  const balanceMinor = Math.max(0, Math.floor(input.totalMinor) - depositMinor);
+  const total = formatMinor(input.totalMinor, input.currency);
+  const dueDate = dateOnly(input.balanceDueDate);
+  const duePhrase =
+    input.balanceDueTrigger === 'on_delivery'
+      ? 'on delivery'
+      : input.balanceDueTrigger === 'on_date' && dueDate
+        ? `on ${formatPlainDate(dueDate)}`
+        : 'on completion';
+  let payment: string;
+  if (input.depositPercent >= 100) {
+    payment = `The full amount of ${total} is due now, before work begins.`;
+  } else if (input.depositPercent <= 0) {
+    payment = `No deposit. The full amount of ${total} is due ${duePhrase}.`;
+  } else {
+    payment = `A ${input.depositPercent}% deposit of ${formatMinor(depositMinor, input.currency)} is due now. The remaining ${formatMinor(balanceMinor, input.currency)} is due ${duePhrase}.`;
+  }
+  const custom = input.cancellationTermsText.trim();
+  const cancellation =
+    input.cancellationTerms === 'full_refund_before_work'
+      ? 'If the agreement is cancelled before work starts, the deposit is refunded in full.'
+      : input.cancellationTerms === 'deposit_covers_work'
+        ? 'If the agreement is cancelled, the deposit covers the work done and materials used.'
+        : input.cancellationTerms === 'custom' && custom
+          ? custom
+          : 'If the agreement is cancelled after work starts, the refund is agreed between both sides based on the work done and expenses.';
+  return `${payment} ${cancellation}`;
 }
 
 // ---------------------------------------------------------------- settlements & disputes
