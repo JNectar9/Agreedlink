@@ -8,7 +8,7 @@ const PRICING = ['quote_first', 'hourly', 'fixed_per_item'] as const;
 type Pricing = (typeof PRICING)[number];
 
 /** Same limits as the new-agreement form, so a saved template can always fill it. */
-export const TEMPLATE_LIMITS = { name: 80, summary: 200, description: 4000, deliverables: 4000, revision_definition: 1000, excluded_work: 2000, payment_terms_text: 2000 } as const;
+export const TEMPLATE_LIMITS = { name: 80, summary: 200, description: 4000, deliverables: 4000, revision_definition: 1000, excluded_work: 2000 } as const;
 
 export type TemplateInput = { name: string; summary: string; fields: TemplateValues };
 
@@ -20,7 +20,7 @@ export function parseTemplateForm(input: Record<string, unknown>): { ok: true; v
   if (summary.length > TEMPLATE_LIMITS.summary) return { ok: false, error: 'The short description must be 200 characters or fewer.' };
 
   const fields: TemplateValues = {};
-  for (const key of ['description', 'deliverables', 'revision_definition', 'excluded_work', 'payment_terms_text'] as const) {
+  for (const key of ['description', 'deliverables', 'revision_definition', 'excluded_work'] as const) {
     const value = text(key);
     if (value.length > TEMPLATE_LIMITS[key]) return { ok: false, error: `That text is too long. The limit is ${TEMPLATE_LIMITS[key].toLocaleString('en-US')} characters.` };
     if (value) fields[key] = value;
@@ -36,7 +36,7 @@ export function parseTemplateForm(input: Record<string, unknown>): { ok: true; v
     if (!(PRICING as readonly string[]).includes(pricing)) return { ok: false, error: 'Choose how extra work is priced.' };
     fields.additional_work_pricing = pricing as Pricing;
   }
-  const hasContent = Boolean(fields.description || fields.deliverables || fields.revision_definition || fields.excluded_work || fields.payment_terms_text);
+  const hasContent = Boolean(fields.description || fields.deliverables || fields.revision_definition || fields.excluded_work);
   if (!hasContent) return { ok: false, error: 'Fill in at least one field, such as the description or deliverables, so the template has something to reuse.' };
   return { ok: true, value: { name, summary, fields } };
 }
@@ -46,7 +46,7 @@ export function toTemplateValues(raw: unknown): TemplateValues {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const r = raw as Record<string, unknown>;
   const out: TemplateValues = {};
-  for (const key of ['description', 'deliverables', 'revision_definition', 'excluded_work', 'payment_terms_text'] as const) {
+  for (const key of ['description', 'deliverables', 'revision_definition', 'excluded_work'] as const) {
     const v = r[key];
     if (typeof v === 'string' && v.length <= TEMPLATE_LIMITS[key]) out[key] = v;
   }
