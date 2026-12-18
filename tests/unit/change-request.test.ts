@@ -55,6 +55,16 @@ describe('parseChangeProposal', () => {
     }
   });
 
+  it('regenerates the payment-terms paragraph when the price changes', () => {
+    const r = parseChangeProposal(base, current);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.proposed.payment_terms_text).toBe(
+        'A 50% deposit of ₦87,500.25 is due now. The remaining ₦87,500.25 is due on completion. If the agreement is cancelled after work starts, the refund is agreed between both sides based on the work done and expenses.'
+      );
+    }
+  });
+
   it('accepts a reduction', () => {
     const r = parseChangeProposal({ ...base, price_mode: 'reduce', price_amount: '10,000' }, current);
     expect(r.ok).toBe(true);
