@@ -3,14 +3,14 @@ import { useMemo, useState } from 'react';
 import { SearchableSelect, type SelectOption } from './SearchableSelect';
 
 type Currency = { code: string; name: string; symbol: string };
-const POPULAR = ['NGN', 'USD', 'GBP', 'EUR', 'GHS', 'KES', 'ZAR'];
+const POPULAR = ['NGN', 'USD'];
 
 /** Searchable list of world currencies (code, name, symbol). Submits the ISO code, for example NGN. */
 export function CurrencyField({ id, name, label, defaultValue, currencies, hint, detectUserCurrency }: { id: string; name: string; label: string; defaultValue: string; currencies: Currency[]; hint?: string; detectUserCurrency?: boolean }) {
   // When detectUserCurrency is on, a stored 'USD' is treated as "never set" (USD is the old
   // database default) and the currency for the device locale is shown instead, with USD as
   // the fallback. A stored non-USD currency is always shown as-is. This only affects the
-  // currency used for new agreements — subscription billing is always US dollars.
+  // currency used for new agreements — subscription billing is always in naira.
   const detectedCurrency = useMemo(() => {
     if (!detectUserCurrency) return '';
     try {
