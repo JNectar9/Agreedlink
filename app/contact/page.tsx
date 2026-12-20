@@ -28,7 +28,7 @@ export default function ContactPage({ searchParams }: { searchParams: { error?: 
 
         <div className="mt-10 grid gap-4 md:grid-cols-3">
           <div className="card">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#128c4a]/10 text-[#128c4a]" aria-hidden="true"><MessageCircle size={20} /></span>
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#128c4a]/10 text-[#128c4a] dark:bg-[#25D366]/15 dark:text-[#25D366]" aria-hidden="true"><MessageCircle size={20} /></span>
             <h2 className="mt-3 text-lg">WhatsApp Support</h2>
             <p className="mt-1 text-sm text-muted">Message the AgreedLink team directly. Best for quick help with an agreement.</p>
             <p className="mt-3 font-semibold text-navy">{SITE.phone}</p>
