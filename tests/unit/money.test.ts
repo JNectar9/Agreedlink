@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currencyExponent, currencyOptions, currencySymbol, formatDeltaMinor, formatMinor, isCurrencyCode, minorToInputString, parseMoneyToMinor } from '@/lib/money';
+import { currencyExponent, currencyOptions, currencySymbol, formatDeltaMinor, formatMinor, isCurrencyCode, isPaystackCurrency, minorToInputString, parseMoneyToMinor, paystackCurrencyOptions, paystackCurrencyOrDefault } from '@/lib/money';
 
 describe('parseMoneyToMinor', () => {
   it('converts typed amounts to integer minor units', () => {
@@ -78,12 +78,33 @@ describe('world currencies', () => {
     expect(formatMinor(150000, 'CAD')).not.toBe(formatMinor(150000, 'USD'));
   });
 
-  it('lists world currencies with codes, names and symbols, popular ones first', () => {
+  it('lists world currencies with codes, names and symbols, Naira and Dollar first', () => {
     const options = currencyOptions();
-    expect(options.slice(0, 7).map((o) => o.code)).toEqual(['NGN', 'USD', 'GBP', 'EUR', 'GHS', 'KES', 'ZAR']);
+    expect(options.slice(0, 2).map((o) => o.code)).toEqual(['NGN', 'USD']);
     expect(options.length > 50).toBe(true);
     const zar = options.find((o) => o.code === 'ZAR');
     expect(zar?.name).toBe('South African Rand');
     expect(options.every((o) => o.name.length > 0 && o.symbol.length > 0)).toBe(true);
+  });
+});
+
+describe('Paystack currencies', () => {
+  it('lists only the two currencies Paystack charges in for AgreedLink, in order', () => {
+    expect(paystackCurrencyOptions().map((o) => o.code)).toEqual(['NGN', 'USD']);
+    const ngn = paystackCurrencyOptions().find((o) => o.code === 'NGN');
+    expect(ngn?.name).toBe('Naira');
+    expect(ngn?.symbol).toBe('₦');
+  });
+
+  it('accepts only those two codes', () => {
+    for (const code of ['NGN', 'USD']) expect(isPaystackCurrency(code)).toBe(true);
+    for (const code of ['GBP', 'EUR', 'GHS', 'KES', 'ZAR', 'CAD', 'AUD', 'INR', 'XYZ', 'ngn', '']) expect(isPaystackCurrency(code)).toBe(false);
+  });
+
+  it('falls back to USD for a stored currency Paystack cannot charge in', () => {
+    expect(paystackCurrencyOrDefault('NGN')).toBe('NGN');
+    expect(paystackCurrencyOrDefault('ZAR')).toBe('USD');
+    expect(paystackCurrencyOrDefault('GBP')).toBe('USD');
+    expect(paystackCurrencyOrDefault('')).toBe('USD');
   });
 });
