@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Menu } from 'lucide-react';
 import { Logo } from './Logo';
+import { ThemeToggle } from './ThemeToggle';
 import { isSupabaseConfigured } from '@/lib/env';
 import { createClient } from '@/lib/supabase/server';
 
@@ -36,6 +37,7 @@ export async function SiteHeader() {
           {links.map((l) => (<Link key={l.href} href={l.href} className="hover:text-brand">{l.label}</Link>))}
         </nav>
         <div className="hidden items-center gap-2 lg:flex">
+          <ThemeToggle />
           <Link href="/demo" className="btn-secondary">Try Demo</Link>
           {signedIn ? (
             <Link href="/dashboard" className="btn-primary">Go to Dashboard</Link>
@@ -50,6 +52,10 @@ export async function SiteHeader() {
           <summary className="btn-secondary list-none cursor-pointer" aria-label="Open menu"><Menu size={18} aria-hidden="true" /> Menu</summary>
           <div className="absolute right-0 mt-2 w-64 rounded-2xl border border-line bg-white p-2 shadow-lg">
             {links.map((l) => (<Link key={l.href} href={l.href} className="block rounded-xl px-3 py-3 text-sm font-medium hover:bg-brand-soft">{l.label}</Link>))}
+            <div className="flex items-center justify-between px-3 py-2">
+              <span className="text-sm font-medium text-navy">Appearance</span>
+              <ThemeToggle />
+            </div>
             <Link href="/demo" className="block rounded-xl px-3 py-3 text-sm font-medium hover:bg-brand-soft">Try Demo</Link>
             {signedIn ? (
               <Link href="/dashboard" className="btn-primary mt-1 w-full">Go to Dashboard</Link>
