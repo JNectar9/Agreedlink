@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { Bell, ChevronRight, LogOut, Search } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { DashboardNav } from '@/components/DashboardNav';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { requireSession } from '@/lib/data';
 import { Avatar } from '@/components/Avatar';
 import { signedAvatarUrl } from '@/lib/avatar';
@@ -54,6 +55,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             <input id="header-search" name="q" placeholder="Search agreements, clients" className="input !min-h-[40px] !pl-9" />
           </form>
           <div className="flex shrink-0 items-center gap-2">
+            <ThemeToggle />
             <Link href="/dashboard/notifications" className="btn-secondary relative !px-3" aria-label={`Notifications, ${unread} unread`}>
               <Bell size={18} aria-hidden="true" />
               {unread > 0 ? <span className="rounded-full bg-brand px-1.5 text-xs font-semibold text-white">{unread}</span> : null}
