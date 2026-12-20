@@ -28,7 +28,23 @@ describe('onboarding', () => {
   });
 
   it('step 4 needs a three-letter currency code', () => {
-    expect(parseStep4({ currency: 'GHS' }).ok).toBe(true);
-    expect(parseStep4({ currency: 'naira' }).ok).toBe(false);
+    // The onboarding form names this field default_currency (page.tsx);
+    // the test must use the real form field name, or it hides a mismatch.
+    expect(parseStep4({ default_currency: 'NGN' }).ok).toBe(true);
+    expect(parseStep4({ default_currency: 'NGN  Nigerian Naira  (₦)' }).ok).toBe(true);
+    expect(parseStep4({ default_currency: 'naira' }).ok).toBe(false);
+    expect(parseStep4({ default_currency: '' }).ok).toBe(false);
+    // Legacy agreement-form name still accepted.
+    expect(parseStep4({ currency: 'USD' }).ok).toBe(true);
+    expect(parseStep4({ currency: 'GHS' }).ok).toBe(false);
+  });
+
+  it('step 4 accepts only currencies Paystack can charge in', () => {
+    for (const code of ['NGN', 'USD']) {
+      expect(parseStep4({ default_currency: code }).ok, code).toBe(true);
+    }
+    for (const code of ['GBP', 'EUR', 'GHS', 'KES', 'ZAR', 'CAD', 'AUD', 'INR']) {
+      expect(parseStep4({ default_currency: code }).ok, code).toBe(false);
+    }
   });
 });
