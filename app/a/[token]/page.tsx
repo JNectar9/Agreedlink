@@ -100,8 +100,8 @@ function IdentityNote({ token, email }: { token: string; email: string | null })
 }
 
 const STACK = 'flex flex-col gap-2';
-const OUTLINE = 'w-full !border !border-ink/70 !bg-white !text-ink hover:!bg-page';
-const SOFT = 'w-full !border !border-line !bg-slate-100 !text-ink hover:!bg-slate-200';
+const OUTLINE = 'w-full !border !border-ink/70 !bg-surface !text-ink hover:!bg-page';
+const SOFT = 'w-full !border !border-line !bg-surface2 !text-ink hover:!bg-line';
 
 function DecisionFields({ clarifyHint }: { clarifyHint: string }) {
   return (
@@ -143,7 +143,7 @@ function SettlementProposalForm({ token, currency, depositPaidMinor, totalMinor,
 
 /**
  * The verification step before an approval: a 6-digit code on WhatsApp, or a
- * plain statement when WhatsApp is not set up yet. The code is required for
+ * plain approval step when no code is sent. The code is required for
  * the first approval and again for every change approval.
  */
 function VerificationCard({ token, purpose, changeId, settlementId, whatsappReady, codeSent, ticket }: {
@@ -159,7 +159,7 @@ function VerificationCard({ token, purpose, changeId, settlementId, whatsappRead
     return ticket.m === 'whatsapp_code' ? (
       <p className="rounded-xl bg-ok-bg p-3 text-sm text-ok">Verified by WhatsApp code sent to {maskPhone(ticket.w)}. This approval will be locked with a fingerprint.</p>
     ) : (
-      <p className="rounded-xl bg-warn-bg p-3 text-sm text-warn">WhatsApp verification is not set up yet. You can still approve, but the proof will show this approval was not verified by code.</p>
+      <p className="rounded-xl bg-brand-soft p-3 text-sm text-navy">Your approval will be recorded with your name and the time.</p>
     );
   }
   if (codeSent) {
@@ -200,13 +200,13 @@ function VerificationCard({ token, purpose, changeId, settlementId, whatsappRead
   }
   return (
     <div className="space-y-3 rounded-xl border border-line bg-white p-3">
-      <p className="text-sm font-semibold text-navy">Verification codes are not set up yet</p>
-      <p className="text-sm text-muted">The sender is still setting up WhatsApp, so no code can be sent right now. You can still approve, but the proof will show this approval was not verified by code.</p>
+      <p className="text-sm font-semibold text-navy">Approve to record your decision</p>
+      <p className="text-sm text-muted">Your approval is recorded with your name and the time.</p>
       <form action={continueWithoutCodeAction.bind(null, token)}>
         <input type="hidden" name="purpose" value={purpose} />
         {changeId ? <input type="hidden" name="change_id" value={changeId} /> : null}
         {settlementId ? <input type="hidden" name="settlement_id" value={settlementId} /> : null}
-        <SubmitButton variant="secondary" className={OUTLINE}>Continue without a code</SubmitButton>
+        <SubmitButton variant="secondary" className={OUTLINE}>Continue to approve</SubmitButton>
       </form>
     </div>
   );
@@ -580,7 +580,7 @@ export default async function CustomerPage({ params, searchParams }: { params: {
           </div>
           {/* Verification sits OUTSIDE the decision form: a form inside a form
               is invalid HTML, and the browser silently drops the inner one, so
-              the "Continue without a code" button did nothing. */}
+              the "Continue to approve" button did nothing. */}
           <VerificationCard
             token={token}
             purpose="agreement_approval"
