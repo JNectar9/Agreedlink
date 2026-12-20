@@ -111,7 +111,7 @@ export default function HomePage() {
             ))}
           </ul>
           <p className="mt-6 rounded-xl border border-line bg-white p-4 text-sm text-muted">
-            Being built and tested — not live yet: approve + deposit payment in one link, the live revision counter, WhatsApp-native change requests, and verified proof. Today you can record the deposit in the agreement, track changes and versions, and share links by WhatsApp.
+            Approve + deposit payment in one link, the live revision counter, WhatsApp-native change requests, and verified proof — all included. Your client approves and pays the deposit in one link, changes are tracked with priced revisions, and every approval is recorded with verified proof.
           </p>
         </section>
 
