@@ -379,12 +379,12 @@ export async function startDepositCheckoutAction(token: string, formData: FormDa
     .maybeSingle();
   if (!agreement) back(token, 'error', errorCopy('invalid_link'));
 
-  // Paystack only takes NGN, USD, GHS, KES and ZAR. Anything else (e.g. GBP) can
+  // Paystack only takes NGN and USD. Anything else (e.g. GBP) can
   // never be charged, so say so plainly instead of failing with "Something went wrong"
   // when the database refuses the transaction.
   const currency = String(agreement.currency ?? 'NGN').toUpperCase();
   if (!(PAYSTACK_CURRENCIES as readonly string[]).includes(currency)) {
-    back(token, 'error', `Deposit payment isn't available in ${currency} yet — Paystack only accepts NGN, USD, GHS, KES and ZAR.`);
+    back(token, 'error', `Deposit payment isn't available in ${currency} yet — Paystack only accepts NGN and USD.`);
   }
 
   const { data: paid } = await db
@@ -485,7 +485,7 @@ export async function startBalanceCheckoutAction(token: string, formData: FormDa
 
   const currency = String(agreement.currency ?? 'NGN').toUpperCase();
   if (!(PAYSTACK_CURRENCIES as readonly string[]).includes(currency)) {
-    back(token, 'error', `Balance payment isn't available in ${currency} yet — Paystack only accepts NGN, USD, GHS, KES and ZAR.`);
+    back(token, 'error', `Balance payment isn't available in ${currency} yet — Paystack only accepts NGN and USD.`);
   }
 
   const { data: paid } = await db
