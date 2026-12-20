@@ -17,33 +17,30 @@ function loadCodes(): string[] {
 const ALL_CODES = loadCodes();
 const SUPPORTED = new Set(ALL_CODES);
 
-/** Currencies shown first in lists. */
-export const PRIORITY_CODES = ['NGN', 'USD', 'GBP', 'EUR', 'GHS', 'KES', 'ZAR'];
+/** Currencies shown first in lists. AgreedLink only uses Naira and Dollar. */
+export const PRIORITY_CODES = ['NGN', 'USD'];
 
 export function isCurrencyCode(value: string): boolean {
   return /^[A-Z]{3}$/.test(value) && SUPPORTED.has(value);
 }
 
 /**
- * Currencies Paystack can charge in. Agreement currencies and the default
- * currency are limited to these, so a deposit can always be collected by card.
+ * Currencies Paystack can charge in for AgreedLink. Only Naira and Dollar:
+ * USD is paid by card through Paystack, once Jacob activates USD in Paystack.
  * Display of amounts already stored in other currencies is untouched.
  */
-export const PAYSTACK_CURRENCIES = ['NGN', 'USD', 'GHS', 'KES', 'ZAR'] as const;
+export const PAYSTACK_CURRENCIES = ['NGN', 'USD'] as const;
 
 export function isPaystackCurrency(value: string): boolean {
   return (PAYSTACK_CURRENCIES as readonly string[]).includes(value);
 }
 
+/** Short display names for the two currencies, as shown in pickers. */
+const PAYSTACK_CURRENCY_NAMES: Record<string, string> = { NGN: 'Naira', USD: 'US Dollar' };
+
 /** Picker options limited to Paystack currencies, same shape as currencyOptions(). */
 export function paystackCurrencyOptions(locale = 'en'): CurrencyOption[] {
-  let names: Intl.DisplayNames | null = null;
-  try {
-    names = new Intl.DisplayNames([locale], { type: 'currency' });
-  } catch {
-    names = null;
-  }
-  return PAYSTACK_CURRENCIES.map((code) => ({ code, name: names?.of(code) ?? code, symbol: currencySymbol(code, locale) }));
+  return PAYSTACK_CURRENCIES.map((code) => ({ code, name: PAYSTACK_CURRENCY_NAMES[code] ?? code, symbol: currencySymbol(code, locale) }));
 }
 
 /** A stored currency Paystack cannot charge in falls back to USD in pickers. */
