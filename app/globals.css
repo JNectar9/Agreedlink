@@ -2,6 +2,48 @@
 @tailwind components;
 @tailwind utilities;
 
+/**
+ * Theme colours. The light values are the existing AgreedLink colours;
+ * `.dark` on <html> swaps them for the approved dark navy palette
+ * (page #060f22, cards #0e1d3a, text #eef3ff, muted #a9b8d4, borders
+ * #243a63, brighter blue #2f6bff). Light mode is unchanged.
+ */
+:root {
+  --color-page: 246 249 255;
+  --color-ink: 15 23 42;
+  --color-muted: 100 116 139;
+  --color-line: 225 232 245;
+  --color-brand: 23 105 255;
+  --color-brand-hover: 15 82 204;
+  --color-brand-soft: 234 242 255;
+  --color-surface: 255 255 255;
+  --color-surface2: 238 242 250;
+  --color-ok-bg: 240 253 244;
+  --color-warn-bg: 255 251 235;
+  --color-bad-bg: 254 242 242;
+  --chart-grid: #E1E8F5;
+  --chart-muted: #64748B;
+  color-scheme: light;
+}
+
+.dark {
+  --color-page: 6 15 34;
+  --color-ink: 238 243 255;
+  --color-muted: 169 184 212;
+  --color-line: 36 58 99;
+  --color-brand: 47 107 255;
+  --color-brand-hover: 21 94 239;
+  --color-brand-soft: 22 48 94;
+  --color-surface: 14 29 58;
+  --color-surface2: 19 38 74;
+  --color-ok-bg: 12 53 39;
+  --color-warn-bg: 61 39 8;
+  --color-bad-bg: 69 10 10;
+  --chart-grid: #243a63;
+  --chart-muted: #a9b8d4;
+  color-scheme: dark;
+}
+
 @layer base {
   html { -webkit-text-size-adjust: 100%; }
   body { @apply bg-page text-ink font-sans antialiased; overflow-wrap: anywhere; }
@@ -15,7 +57,7 @@
   .btn-secondary { @apply btn border border-line bg-white text-navy shadow-sm hover:-translate-y-px hover:bg-brand-soft hover:shadow active:translate-y-0 active:shadow-none; }
   .btn-danger { @apply btn border border-bad/30 bg-white text-bad shadow-sm hover:-translate-y-px hover:bg-bad-bg hover:shadow active:translate-y-0 active:shadow-none; }
   .btn-ghost { @apply btn text-navy hover:bg-brand-soft active:bg-brand-soft/70; }
-  .input { @apply block w-full rounded-2xl border border-line bg-white px-3 py-2.5 text-base text-ink placeholder:text-muted/70 sm:text-sm; }
+  .input { @apply block w-full rounded-xl border border-line bg-white px-3 py-2.5 text-base text-ink placeholder:text-muted/70 sm:text-sm; }
   .label { @apply mb-1.5 block text-sm font-medium text-ink; }
   .hint { @apply mt-1 text-xs text-muted; }
   .auth-input { @apply block w-full rounded-2xl border border-brand/50 bg-[#061a45]/70 py-3.5 pl-12 pr-4 text-base text-white placeholder:text-blue-300/80 focus:border-brand focus:bg-[#071f52]; }
@@ -27,6 +69,90 @@
   .scrollbar-none::-webkit-scrollbar { display: none; }
 }
 
+/*
+ * Dark theme remap for raw colour utilities. The semantic tokens above
+ * flip through the variables; these raw colours have no token, so they
+ * are remapped here in one place instead of in every file. Deliberately
+ * NOT remapped: white/10, white/15, white/20, white/5 and border-white/*
+ * (soft highlights on the navy sidebar, footer and banners, which stay
+ * navy in both modes), text-white and text-blue-100/200/300 (light text
+ * on dark surfaces), and bg-black/70 (overlays).
+ */
+.dark .bg-white { background-color: rgb(14 29 58 / var(--tw-bg-opacity, 1)); }
+.dark .bg-white\/95 { background-color: rgb(14 29 58 / 0.95); }
+.dark .bg-white\/70 { background-color: rgb(14 29 58 / 0.7); }
+.dark .bg-white\/60 { background-color: rgb(14 29 58 / 0.6); }
+.dark .hover\:bg-white\/60:hover { background-color: rgb(19 38 74 / 0.6); }
+.dark .bg-slate-100 { background-color: rgb(19 38 74 / var(--tw-bg-opacity, 1)); }
+.dark .bg-slate-200 { background-color: rgb(27 58 107 / var(--tw-bg-opacity, 1)); }
+.dark .bg-slate-50 { background-color: rgb(14 29 58 / var(--tw-bg-opacity, 1)); }
+.dark .bg-green-50, .dark .bg-green-100 { background-color: rgb(12 53 39 / var(--tw-bg-opacity, 1)); }
+.dark .bg-amber-50 { background-color: rgb(61 39 8 / var(--tw-bg-opacity, 1)); }
+.dark .bg-blue-50 { background-color: rgb(22 48 94 / var(--tw-bg-opacity, 1)); }
+.dark .bg-purple-50 { background-color: rgb(46 16 101 / var(--tw-bg-opacity, 1)); }
+.dark .bg-purple-100 { background-color: rgb(59 7 100 / var(--tw-bg-opacity, 1)); }
+.dark .border-green-100 { border-color: rgb(29 92 56 / var(--tw-border-opacity, 1)); }
+.dark .border-amber-100 { border-color: rgb(92 58 18 / var(--tw-border-opacity, 1)); }
+.dark .border-blue-100 { border-color: rgb(36 58 99 / var(--tw-border-opacity, 1)); }
+.dark .border-purple-100 { border-color: rgb(76 29 149 / var(--tw-border-opacity, 1)); }
+.dark .text-navy { color: #eef3ff; }
+.dark .text-slate-700 { color: #eef3ff; }
+.dark .text-green-700 { color: #6ce9a6; }
+.dark .text-purple-600 { color: #c084fc; }
+.dark .text-ok { color: #6ce9a6; }
+.dark .text-warn { color: #fdb022; }
+.dark .text-bad { color: #f87171; }
+.dark .from-white { --tw-gradient-from: #0e1d3a var(--tw-gradient-from-position); --tw-gradient-to: rgb(14 29 58 / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+
+@media (prefers-reduced-motion: no-preference) {
+  body { transition: background-color 0.35s ease, color 0.35s ease; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Printing always uses the light theme, even in dark mode. */
+@media print {
+  .dark {
+    --color-page: 246 249 255;
+    --color-ink: 15 23 42;
+    --color-muted: 100 116 139;
+    --color-line: 225 232 245;
+    --color-brand: 23 105 255;
+    --color-brand-hover: 15 82 204;
+    --color-brand-soft: 234 242 255;
+    --color-surface: 255 255 255;
+    --color-surface2: 238 242 250;
+    --color-ok-bg: 240 253 244;
+    --color-warn-bg: 255 251 235;
+    --color-bad-bg: 254 242 242;
+    --chart-grid: #E1E8F5;
+    --chart-muted: #64748B;
+    color-scheme: light;
+  }
+  .dark .bg-white { background-color: #ffffff; }
+  .dark .bg-white\/95 { background-color: rgb(255 255 255 / 0.95); }
+  .dark .bg-white\/70 { background-color: rgb(255 255 255 / 0.7); }
+  .dark .bg-white\/60, .dark .hover\:bg-white\/60:hover { background-color: rgb(255 255 255 / 0.6); }
+  .dark .bg-slate-100 { background-color: #f1f5f9; }
+  .dark .bg-slate-200 { background-color: #e2e8f0; }
+  .dark .bg-slate-50 { background-color: #f8fafc; }
+  .dark .bg-green-50, .dark .bg-green-100 { background-color: #f0fdf4; }
+  .dark .bg-amber-50 { background-color: #fffbeb; }
+  .dark .bg-blue-50 { background-color: #eff6ff; }
+  .dark .bg-purple-50 { background-color: #faf5ff; }
+  .dark .bg-purple-100 { background-color: #f3e8ff; }
+  .dark .border-green-100 { border-color: #dcfce7; }
+  .dark .border-amber-100 { border-color: #fef3c7; }
+  .dark .border-blue-100 { border-color: #dbeafe; }
+  .dark .border-purple-100 { border-color: #ede9fe; }
+  .dark .text-navy { color: #071a3d; }
+  .dark .text-slate-700 { color: #334155; }
+  .dark .text-green-700 { color: #15803d; }
+  .dark .text-purple-600 { color: #9333ea; }
+  .dark .text-ok { color: #15803d; }
+  .dark .text-warn { color: #b45309; }
+  .dark .text-bad { color: #b91c1c; }
+  .dark .from-white { --tw-gradient-from: #ffffff var(--tw-gradient-from-position); --tw-gradient-to: rgb(255 255 255 / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
 }
