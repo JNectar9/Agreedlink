@@ -31,7 +31,7 @@ const agreementSchema = z.object({
   deliverables: text(4000, 1),
   start_date: optionalDate,
   delivery_date: dateString,
-  currency: z.string().trim().toUpperCase().refine(isPaystackCurrency, 'Choose a currency Paystack supports: NGN, USD, GHS, KES or ZAR.'),
+  currency: z.string().trim().toUpperCase().refine(isPaystackCurrency, 'Choose a currency Paystack supports: NGN or USD.'),
   amount: z.string().trim().min(1, 'Enter the total price.'),
   included_revisions: z.coerce.number().int().min(0).max(50),
   revision_definition: optionalText(1000),
