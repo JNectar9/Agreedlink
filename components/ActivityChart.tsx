@@ -18,7 +18,7 @@ export function ActivityChart({ data, label, emptyText, unit = 'agreement' }: { 
     <div>
       <div className="relative">
         <svg viewBox={`0 0 ${w} ${h}`} className="h-36 w-full" role="img" aria-label={`${label}. Total: ${total}.`} preserveAspectRatio="none">
-          {[0.25, 0.5, 0.75].map((f) => (<line key={f} x1={pad} x2={w - pad} y1={h - pad - f * (h - pad * 2)} y2={h - pad - f * (h - pad * 2)} stroke="#E1E8F5" strokeWidth="1" />))}
+          {[0.25, 0.5, 0.75].map((f) => (<line key={f} x1={pad} x2={w - pad} y1={h - pad - f * (h - pad * 2)} y2={h - pad - f * (h - pad * 2)} stroke="var(--chart-grid)" strokeWidth="1" />))}
           <polygon points={area} fill="#1769FF" opacity="0.12" />
           <polyline points={line} fill="none" stroke="#1769FF" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           {pts.map((p, i) => (<circle key={data[i].key} cx={p[0]} cy={p[1]} r="2.5" fill="#1769FF" />))}
