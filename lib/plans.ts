@@ -84,11 +84,12 @@ export function formatNaira(amount: number): string {
 }
 
 export type ExampleAgreement = {
-  country: string;
   currency: string;
+  currencyName: string;
   project: string;
   price: string;
   deposit: string;
+  balance: string;
   revisions: string;
   change: string;
   newTotal: string;
@@ -97,12 +98,11 @@ export type ExampleAgreement = {
 /**
  * Fixed example agreements shown on the homepage. These are sample amounts only — they are
  * never computed from exchange rates and never converted. Do not add live pricing here.
+ * Only Naira and Dollar. The Dollar example is a different project, not the Naira one repriced.
  */
 export const EXAMPLE_AGREEMENTS: ExampleAgreement[] = [
-  { country: 'USA', currency: 'USD', project: 'Logo + website', price: '$1,000', deposit: '$500', revisions: '2', change: '+$200', newTotal: '$1,200' },
-  { country: 'UK', currency: 'GBP', project: 'Company branding', price: '£2,500', deposit: '£1,250', revisions: '3', change: '+£400', newTotal: '£2,900' },
-  { country: 'Kenya', currency: 'KES', project: 'Product photography', price: 'KSh 85,000', deposit: 'KSh 42,500', revisions: '2', change: '+KSh 15,000', newTotal: 'KSh 100,000' },
-  { country: 'India', currency: 'INR', project: 'Mobile app design', price: '₹45,000', deposit: '₹22,500', revisions: '2', change: '+₹8,000', newTotal: '₹53,000' }
+  { currency: 'NGN', currencyName: 'Naira', project: 'Wedding outfit', price: '₦450,000', deposit: '₦225,000', balance: '₦225,000', revisions: '2', change: '+₦100,000', newTotal: '₦550,000' },
+  { currency: 'USD', currencyName: 'Dollar', project: 'Logo + website', price: '$1,000', deposit: '$500', balance: '$500', revisions: '2', change: '+$200', newTotal: '$1,200' }
 ];
 
 /**
@@ -117,8 +117,8 @@ export const CONFIRMED_PRICES: Record<PlanId, Record<string, number>> = {
   premium: { NGN: 3600000 }
 };
 
-/** Currencies offered in the pricing page selector. Naira first: it is the billing currency. */
-export const PRICING_CURRENCIES = ['NGN', 'USD', 'GBP', 'EUR'];
+/** Currencies offered in the pricing page selector. Only Naira and Dollar. */
+export const PRICING_CURRENCIES = ['NGN', 'USD'];
 
 function formatWhole(minor: number, currency: string): string {
   const exponent = currencyExponent(currency);
