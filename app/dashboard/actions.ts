@@ -278,7 +278,7 @@ export async function updateSettingsAction(formData: FormData) {
   if (displayName.length > 120 || businessName.length > 120) fail('Names must be 120 characters or fewer.');
   if (country.length > 120) fail('Country must be 120 characters or fewer.');
   if (!isValidTimeZone(timezone)) fail('Choose a valid time zone.');
-  if (!isPaystackCurrency(currency)) fail('Choose a currency Paystack supports: NGN, USD, GHS, KES or ZAR.');
+  if (!isPaystackCurrency(currency)) fail('Choose a currency Paystack supports: NGN or USD.');
   if (businessEmail && (!/^\S+@\S+\.\S+$/.test(businessEmail) || businessEmail.length > 254)) fail('Enter a valid business email or leave it empty.');
   if (businessPhone.length > 40 || !/^[0-9+()\-\s]*$/.test(businessPhone)) fail('Phone numbers may contain digits, spaces, + ( ) and - only.');
   if (businessWebsite && (!/^https?:\/\/[^\s]+$/i.test(businessWebsite) || businessWebsite.length > 200)) fail('The website must start with http:// or https://.');
@@ -353,7 +353,7 @@ export async function verifyPayoutAccountAction(bankCode: string, accountNumber:
   const profile = await payoutProfile(supabase, user.id);
   const currency = String(profile.default_currency ?? 'USD').toUpperCase();
   if (!isPaystackCurrency(currency)) {
-    return { ok: false, error: 'Choose a currency Paystack supports in Settings first: NGN, USD, GHS, KES or ZAR.' };
+    return { ok: false, error: 'Choose a currency Paystack supports in Settings first: NGN or USD.' };
   }
   const result = await resolveAccount({ secret, accountNumber, bankCode });
   if (!result.ok) return { ok: false, error: payoutError(result.message, result.transient) };
@@ -379,7 +379,7 @@ export async function confirmPayoutAction(
   const profile = await payoutProfile(supabase, user.id);
   const currency = String(profile.default_currency ?? 'USD').toUpperCase();
   if (!isPaystackCurrency(currency)) {
-    return { ok: false, error: 'Choose a currency Paystack supports in Settings first: NGN, USD, GHS, KES or ZAR.' };
+    return { ok: false, error: 'Choose a currency Paystack supports in Settings first: NGN or USD.' };
   }
   const cleanBankName = bankName.trim().slice(0, 120);
   if (!bankCode.trim() || !cleanBankName) return { ok: false, error: 'Choose a bank.' };
