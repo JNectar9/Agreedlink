@@ -62,7 +62,7 @@ export function DemoDashboard() {
             <button type="button" onClick={() => approve(selected.id)} disabled={selected.status === 'Approved'} className="btn-primary">Approve agreement</button>
             <Link href="/contact" className="btn-secondary">Ask a question</Link>
           </div>
-          <p className="mt-4 text-xs text-muted">Demo only. Approve + deposit payment in one link is being built and tested, so the demo records the deposit in the agreement instead of taking a payment.</p>
+          <p className="mt-4 text-xs text-muted">Demo only. Sample data — no real agreements, customers or payments.</p>
         </div>
       </div>
     </>
