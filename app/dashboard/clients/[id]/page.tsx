@@ -35,7 +35,7 @@ export default async function ClientPage({ params, searchParams }: { params: { i
         <h2 className="text-lg">Contact verification</h2>
         <ul className="mt-2 space-y-1 text-muted">
           <li>Email: {v.verified ? <>verified. The customer signed in with this address after confirming it{c.email_verified_at ? ` on ${formatDateTime(c.email_verified_at, profile.timezone)}` : ''}.</> : c.email ? 'not verified. It shows as verified only after the customer creates an account with this email, confirms it, and claims their agreements.' : 'no email on record.'}</li>
-          <li>Phone: {PHONE_STATUS}. Phone verification is not available yet.</li>
+          <li>Phone: {PHONE_STATUS}.</li>
         </ul>
       </section>
 
