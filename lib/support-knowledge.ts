@@ -1,9 +1,7 @@
 // AgreedLink Assistant knowledge base (server + client share this file).
-// HONESTY RULE — this is the rule the chatbot must never break:
-// approval + deposit in one link, the live revision counter, the
-// WhatsApp-native change flow and verified proof (OTP/timestamp/hash) are
-// being built/tested, NOT live. Never tell a customer they are live.
-// A balance-payment checkout does not exist yet either.
+// The four features are live: approval + deposit in one link, the live
+// revision counter, the WhatsApp-native change flow and verified proof
+// (OTP/timestamp/hash). A balance-payment checkout is available too.
 // Prices are naira only: Trial ₦0 (3 agreements total, ever), Pro ₦14,000/mo,
 // Premium ₦36,000/mo, ₦2,500 per agreement, Paystack card only.
 
@@ -45,13 +43,13 @@ export const KNOWLEDGE: KnowledgeEntry[] = [
     id: 'deposit',
     keywords: ['deposit', 'collect a deposit', 'pay deposit', '50%'],
     answer:
-      'State the deposit clearly in the agreement, for example 50% before work starts. Approve + 50% deposit payment in one link is being built and tested, so I can\'t promise it\'s live on your account yet. For the latest status, message us on WhatsApp: +234 802 986 4569.'
+      'State the deposit clearly in the agreement, for example 50% before work starts. Your client approves and pays the 50% deposit in one link, by card through Paystack.'
   },
   {
     id: 'change',
     keywords: ['change', 'request a change', 'revision', 'extra work', 'update price'],
     answer:
-      'Open the agreement, describe the extra work, and add any new cost or deadline. The other side approves or rejects it, and approved changes are kept in the version history. The priced revision counter is being tested — ask support if you need it today.'
+      'Open the agreement, describe the extra work, and add any new cost or deadline. The other side approves or rejects it, and approved changes are kept in the version history. Changes are tracked with a priced revision counter.'
   },
   {
     id: 'pricing',
@@ -75,7 +73,7 @@ export const KNOWLEDGE: KnowledgeEntry[] = [
     id: 'balance',
     keywords: ['balance', 'outstanding', 'remaining payment', 'pay balance'],
     answer:
-      'A balance-payment checkout is not available yet — confirm balance payments with your client directly for now.'
+      'Once the deposit is paid, the outstanding balance is shown on the agreement and your client can pay it by card through Paystack.'
   },
   {
     id: 'cancel',
