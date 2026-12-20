@@ -115,7 +115,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: { e
           <p className="mt-1 text-muted">Your subscription is always billed in naira — Pro ₦14,000/month, Premium ₦36,000/month, or ₦2,500 per agreement — paid by card through Paystack. Your default currency never changes what you pay.</p>
         </div>
         <TimezoneField defaultValue={profile.timezone} zones={zoneList} />
-        <CurrencyField id="default_currency" name="default_currency" label="Default currency" defaultValue={payoutCurrency} currencies={paystackCurrencyOptions()} detectUserCurrency hint="Used for new agreements only. No more GBP, GHS, KES or ZAR in the list." />
+        <CurrencyField id="default_currency" name="default_currency" label="Default currency" defaultValue={payoutCurrency} currencies={paystackCurrencyOptions()} detectUserCurrency hint="Used for new agreements only." />
 
         <div className="border-t border-line pt-4">
           <h2 className="text-lg">WhatsApp notifications</h2>
