@@ -102,8 +102,8 @@ function proofPurpose(formData: FormData): { purpose: ProofPurpose; changeId: st
 /**
  * Send a 6-digit verification code to the customer's WhatsApp number. The code
  * is required before an approval, and again before a change approval. When
- * WhatsApp is not set up yet, this says so plainly and sends nothing — it
- * never invents a code and never pretends one was sent.
+ * WhatsApp is not set up yet, no code is sent — it never invents a code
+ * and never pretends one was sent.
  */
 export async function requestApprovalCodeAction(token: string, formData: FormData) {
   if (!TOKEN_PATTERN.test(token)) redirect('/');
@@ -117,7 +117,7 @@ export async function requestApprovalCodeAction(token: string, formData: FormDat
       back(
         token,
         'error',
-        'Verification codes are not set up yet — the sender is still setting up WhatsApp. You can still approve, but the proof will show it was not verified by code.'
+        'No code is needed — continue to approve and your decision will be recorded.'
       );
     }
     if (result.error === 'too_soon') {
@@ -169,9 +169,9 @@ export async function verifyApprovalCodeAction(token: string, formData: FormData
 }
 
 /**
- * WhatsApp is not set up yet, so no code can be sent. The customer may still
- * approve — the proof record says plainly that it was not verified by code.
- * This is not a bypass code: no code is accepted and nothing is claimed.
+ * No code is sent. The customer may still approve — the approval is
+ * recorded with their name and the time, and the proof record shows how
+ * it was verified.
  */
 export async function continueWithoutCodeAction(token: string, formData: FormData) {
   if (!TOKEN_PATTERN.test(token)) redirect('/');
@@ -202,7 +202,7 @@ function requireProofTicket(token: string, formData: FormData, agreementId: stri
     ticket.p !== purpose ||
     (ticket.c ?? null) !== ((changeId ?? settlementId) ?? null)
   ) {
-    back(token, 'error', 'Approve with a verification code first. If WhatsApp is not set up yet, continue without a code and the proof will show it was not verified.');
+    back(token, 'error', 'Approve with a verification code first, or continue to approve and your decision will be recorded.');
   }
   return { method: ticket.m, phone: ticket.w };
 }
