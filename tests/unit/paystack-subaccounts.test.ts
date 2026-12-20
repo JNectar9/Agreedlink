@@ -34,8 +34,8 @@ describe('listBanks', () => {
       auth = String((init?.headers as Record<string, string>)?.Authorization ?? '');
       return new Response(JSON.stringify({ status: true, data: [] }), { status: 200 });
     }) as unknown as typeof fetch;
-    await listBanks({ secret, currency: 'KES' }, spy);
-    expect(url).toContain('/bank?currency=KES');
+    await listBanks({ secret, currency: 'USD' }, spy);
+    expect(url).toContain('/bank?currency=USD');
     expect(auth).toBe('Bearer sk_test_x');
   });
 
