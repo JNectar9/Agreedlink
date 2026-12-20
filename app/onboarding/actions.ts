@@ -75,7 +75,7 @@ export async function saveOnboardingStepAction(step: number, formData: FormData)
   if (step === 4) {
     const parsed = parseStep4(input);
     if (!parsed.ok) go(4, 'error', parsed.error);
-    if (!isPaystackCurrency(parsed.data.currency)) go(4, 'error', 'Choose a currency Paystack supports: NGN, USD, GHS, KES or ZAR.');
+    if (!isPaystackCurrency(parsed.data.currency)) go(4, 'error', 'Choose a currency Paystack supports: NGN or USD.');
     const { error } = await supabase
       .from('profiles')
       .update({ default_currency: parsed.data.currency, onboarding_step: 4 })
