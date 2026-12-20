@@ -4,6 +4,7 @@ import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { HeroPreview } from '@/components/HeroPreview';
 import { EXAMPLE_AGREEMENTS } from '@/lib/plans';
+import { ExampleAgreementCard } from '@/components/ExampleAgreementCard';
 import { ChatAssistant } from '@/components/ChatAssistant';
 
 export const dynamic = 'force-dynamic';
@@ -136,25 +137,12 @@ export default function HomePage() {
         <section id="examples" className="mx-auto max-w-6xl scroll-mt-16 px-4 py-14 sm:py-16">
           <span aria-hidden="true" className="block h-0.5 w-12 bg-brand" />
           <p className="mt-3 text-sm font-semibold text-navy">Examples</p>
-          <h2 className="mt-1 text-3xl font-extrabold text-navy sm:text-4xl">Agreements in any currency</h2>
-          <p className="mt-3 max-w-2xl text-muted">Same link, your country, your price.</p>
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {EXAMPLE_AGREEMENTS.map((ex) => (
-              <li key={ex.country} className="card !p-5">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-base font-bold text-navy">{ex.project}</p>
-                  <span className="shrink-0 rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-navy">{ex.country} · {ex.currency}</span>
-                </div>
-                <p className="mt-3 text-2xl font-extrabold text-navy">{ex.price}</p>
-                <ul className="mt-3 space-y-1.5 text-sm text-muted">
-                  <li className="flex items-center gap-1.5"><CheckCircle2 size={15} className="shrink-0 text-brand" aria-hidden="true" /> Approved</li>
-                  <li className="flex items-center gap-1.5"><CheckCircle2 size={15} className="shrink-0 text-brand" aria-hidden="true" /> 50% deposit: {ex.deposit}</li>
-                  <li className="flex items-center gap-1.5"><CheckCircle2 size={15} className="shrink-0 text-brand" aria-hidden="true" /> {ex.revisions} revision{ex.revisions === '1' ? '' : 's'} included</li>
-                  <li className="flex items-center gap-1.5"><CheckCircle2 size={15} className="shrink-0 text-brand" aria-hidden="true" /> Agreed change {ex.change} → {ex.newTotal}</li>
-                </ul>
-              </li>
-            ))}
-          </ul>
+          <h2 className="mt-1 text-3xl font-extrabold text-navy sm:text-4xl">Agreements in Naira or Dollar</h2>
+          <p className="mt-3 max-w-2xl text-muted">Same link, your price — in Naira or Dollar.</p>
+          <div className="mt-8">
+            <ExampleAgreementCard examples={EXAMPLE_AGREEMENTS} />
+          </div>
+          <p className="mt-4 text-sm text-muted">One agreement. The visitor taps Naira or Dollar and sees the example in that currency.</p>
           <p className="mt-4 text-xs text-muted">Examples — sample data for illustration only. Amounts are fixed examples, not converted prices.</p>
         </section>
 
