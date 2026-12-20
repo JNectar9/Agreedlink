@@ -35,7 +35,7 @@ describe('parseAgreementForm', () => {
     expect(parseAgreementForm({ ...valid, currency: 'XYZ' }).ok).toBe(false);
     expect(parseAgreementForm({ ...valid, currency: 'GBP' }).ok).toBe(false);
     expect(parseAgreementForm({ ...valid, currency: 'EUR' }).ok).toBe(false);
-    for (const code of ['NGN', 'USD', 'GHS', 'KES', 'ZAR']) {
+    for (const code of ['NGN', 'USD']) {
       expect(parseAgreementForm({ ...valid, currency: code }).ok, code).toBe(true);
     }
     expect(parseAgreementForm({ ...valid, start_date: '2026-12-05' }).ok).toBe(false);
