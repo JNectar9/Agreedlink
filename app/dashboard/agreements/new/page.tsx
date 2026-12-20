@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { requireSession } from '@/lib/data';
 import { Notice } from '@/components/Notice';
 import { SubmitButton } from '@/components/SubmitButton';
-import { paystackCurrencyOptions, paystackCurrencyOrDefault } from '@/lib/money';
-import { CurrencyField } from '@/components/CurrencyField';
+import { paystackCurrencyOrDefault } from '@/lib/money';
+import { CurrencyTiles } from '@/components/CurrencyTiles';
 import { getTemplate, type TemplateValues } from '@/lib/templates';
 import { toTemplateValues } from '@/lib/saved-templates';
 import { isUuid } from '@/lib/subscriptions';
@@ -47,7 +47,7 @@ export default async function NewAgreementPage({ searchParams }: { searchParams:
             <div><label htmlFor="delivery_date" className="label">Delivery date</label><input id="delivery_date" name="delivery_date" type="date" required className="input" /></div>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <CurrencyField id="currency" name="currency" label="Currency" defaultValue={paystackCurrencyOrDefault(profile.default_currency)} currencies={paystackCurrencyOptions()} hint="Only currencies Paystack accepts — deposits are paid by card." />
+            <CurrencyTiles defaultValue={paystackCurrencyOrDefault(profile.default_currency)} />
             <div><label htmlFor="amount" className="label">Total project price</label><input id="amount" name="amount" inputMode="decimal" required placeholder="1500.00" className="input" /><p className="hint">Digits and one decimal point, for example 1,500.00</p></div>
           </div>
         </fieldset>
