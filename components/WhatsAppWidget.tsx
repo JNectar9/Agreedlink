@@ -26,11 +26,11 @@ export function WhatsAppWidget({ number }: { number: string }) {
             <div><p className="text-sm font-semibold">WhatsApp</p><p className="text-xs text-green-100">Chat with JNectar</p></div>
             <button type="button" onClick={() => setOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10" aria-label="Close chat"><X size={18} aria-hidden="true" /></button>
           </div>
-          <div className="space-y-3 bg-[#ECE5DD] p-4">
+          <div className="space-y-3 bg-[#ECE5DD] p-4 dark:bg-[#0a1830]">
             <p className="max-w-[85%] rounded-xl rounded-tl-none bg-white p-3 text-sm text-ink shadow-sm">Hi! Welcome to AgreedLink. How can we help you today?</p>
             <div className="flex flex-wrap gap-2">
               {topics.map((t) => (
-                <a key={t.label} href={link(t.text)} target="_blank" rel="noopener noreferrer" className="rounded-full border border-[#25D366] bg-white px-3 py-1.5 text-xs font-semibold text-[#075E54] hover:bg-green-50">{t.label}</a>
+                <a key={t.label} href={link(t.text)} target="_blank" rel="noopener noreferrer" className="rounded-full border border-[#25D366] bg-white px-3 py-1.5 text-xs font-semibold text-[#075E54] hover:bg-green-50 dark:text-[#25D366]">{t.label}</a>
               ))}
             </div>
             <p className="text-[11px] text-muted">Choosing an option opens WhatsApp with a message ready to send. Replies come from JNectar, not an automatic bot.</p>
