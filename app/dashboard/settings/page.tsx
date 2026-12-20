@@ -5,6 +5,7 @@ import { isOwnerEmail } from '@/lib/admin';
 import { SITE } from '@/lib/site';
 import { signedAvatarUrl } from '@/lib/avatar';
 import { Notice } from '@/components/Notice';
+import { AppearancePicker } from '@/components/AppearancePicker';
 import { SubmitButton } from '@/components/SubmitButton';
 import { AvatarUploader } from '@/components/AvatarUploader';
 import { TimezoneField } from '@/components/TimezoneField';
@@ -54,6 +55,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: { e
         <p className="mt-1 text-sm text-muted">Your account, business and preferences — all in one place.</p>
       </div>
       <Notice error={searchParams.error} ok={searchParams.ok} />
+      <AppearancePicker />
       <Link href="/affiliate" className="relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl bg-navy p-5 text-white shadow-[0_8px_30px_rgba(7,26,61,0.25)]">
         <span><span className="block text-lg font-semibold text-white">Earn with referrals</span><span className="mt-1 block text-sm text-blue-100">Share AgreedLink and earn commissions when people you refer subscribe.</span></span>
         <ChevronRight size={18} className="shrink-0 text-white" aria-hidden="true" />
