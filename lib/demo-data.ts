@@ -38,10 +38,10 @@ export const DEMO_AGREEMENTS: DemoAgreement[] = [
     id: 'demo-3',
     project: 'Ankara Outfit Set',
     client: 'Demo Fashion House',
-    total: 'GH₵6,000',
-    deposit: 'GH₵3,000 (50%)',
+    total: '₦150,000',
+    deposit: '₦75,000 (50%)',
     status: 'Change to review',
     revisions: '1 of 1 used',
-    change: 'Add a second outfit — +GH₵800, waiting for your decision.'
+    change: 'Add a second outfit — +₦20,000, waiting for your decision.'
   }
 ];
