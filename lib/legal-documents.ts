@@ -48,7 +48,7 @@ export const TERMS: LegalDocument = {
       body: [
         'AgreedLink provides digital tools that may include: agreement creation and management; agreement sharing; customer approval and rejection; electronic acceptance records; agreement version history; change requests; project and milestone tracking; deliverable and evidence records; payment obligations and financial records; customer communication and support; and other features introduced from time to time.',
         'Features may differ depending on the user\u2019s plan, region, account permissions and the current state of the platform. AgreedLink will describe available features through its website and application.',
-        'Some features described on the website may still be being built or tested. AgreedLink does not promise that a feature described as in development is already available on your account.'
+        'Features described on the website are available as described. Features may differ depending on the user\u2019s plan, region, account permissions and the current state of the platform.'
       ]
     },
     {
