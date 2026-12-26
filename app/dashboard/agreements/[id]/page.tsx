@@ -128,13 +128,19 @@ export default async function AgreementPage({ params, searchParams }: { params: 
   // the rest, due when the agreed trigger is met. The paid deposit comes from
   // the agreement_deposits table, written only by the server after Paystack
   // verifies the payment. "Not paid yet" is shown until then.
+  // The balance card shows the AGREED balance (total minus the agreed
+  // deposit), like the customer page does — not total minus what has been
+  // paid. Before the deposit is paid, total-minus-paid would count the
+  // deposit itself as "due on completion", which is wrong: the deposit is
+  // due now, the balance is due on completion.
   const deposit = (depositRes.data ?? null) as DepositRow | null;
   const refund = (refundRes.data ?? null) as RefundRow | null;
   const fin = financialTermsOf(current);
   const depositMinor = depositMinorFor(a.current_amount_minor, fin.depositPercent);
   const depositPaidMinor = deposit ? deposit.amount_minor : 0;
   const balancePaidMinor = (balanceRes.data as DepositRow | null)?.amount_minor ?? 0;
-  const balanceMinor = a.current_amount_minor - depositPaidMinor;
+  const balanceMinor = a.current_amount_minor - depositMinor;
+  const balanceDueMinor = Math.max(0, balanceMinor - balancePaidMinor);
   const due = balanceDueState({
     status: a.status,
     totalMinor: a.current_amount_minor,
@@ -198,11 +204,11 @@ export default async function AgreementPage({ params, searchParams }: { params: 
         <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Total</p><p className="mt-1 text-xl font-bold text-navy">{money(a.current_amount_minor)}</p></div>
         <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Delivery</p><p className="mt-1 text-xl font-bold text-navy">{formatPlainDate(a.current_delivery_date)}</p></div>
         <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Deposit ({fin.depositPercent}%)</p><p className="mt-1 text-xl font-bold text-navy">{money(depositMinor)}</p><p className="text-xs text-muted">{deposit ? `Paid ${money(deposit.amount_minor)} on ${formatDateTime(deposit.paid_at, tz)}` : 'Not paid yet'}</p></div>
-        <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">{due.label}</p><p className="mt-1 text-xl font-bold text-navy">{money(due.outstandingMinor)}</p><p className="text-xs text-muted">{balancePaidMinor > 0 ? `Paid ${money(balancePaidMinor)}` : due.due ? 'Due now — the customer can pay from their link' : 'Not due yet'}</p></div>
+        <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">{due.label}</p><p className="mt-1 text-xl font-bold text-navy">{money(balanceDueMinor)}</p><p className="text-xs text-muted">{balancePaidMinor > 0 ? `Paid ${money(balancePaidMinor)}` : due.due ? 'Due now — the customer can pay from their link' : 'Not due yet'}</p></div>
         <div className="card"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Revisions left</p><p className="mt-1 text-xl font-bold text-navy">{revisionsLeft} of {current.included_revisions}</p><p className="text-xs text-muted">{revisionsUsed} used · live count{revisionsExtra > 0 ? ` · ${revisionsExtra} extra` : ''}</p></div>
       </section>
       {due.due && customerPhoneDigits && built ? (
-        <p><a className="btn-secondary inline-flex items-center gap-2" target="_blank" rel="noopener noreferrer" href={buildWhatsAppLink(customerPhoneDigits, `Hi ${a.client_name}, the balance of ${money(due.outstandingMinor)} for "${a.project_name}" is now due. Pay it here: ${built.url}`)}><MessageSquare size={16} aria-hidden="true" /> Remind customer on WhatsApp — balance due {money(due.outstandingMinor)}</a></p>
+        <p><a className="btn-secondary inline-flex items-center gap-2" target="_blank" rel="noopener noreferrer" href={buildWhatsAppLink(customerPhoneDigits, `Hi ${a.client_name}, the balance of ${money(balanceDueMinor)} for "${a.project_name}" is now due. Pay it here: ${built.url}`)}><MessageSquare size={16} aria-hidden="true" /> Remind customer on WhatsApp — balance due {money(balanceDueMinor)}</a></p>
       ) : null}
       <AgreementTools agreementId={a.id} />
 
